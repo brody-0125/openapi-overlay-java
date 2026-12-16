@@ -30,3 +30,7 @@ actions:
     copy: "$.info['x-catalog']"
   - target: "$.paths['/api/users']"
     remove: true
+  - target: "$.tags[?@.name == 'users']"
+    remove: true
+  - target: "$.components.schemas['User','Role']"
+    remove: true

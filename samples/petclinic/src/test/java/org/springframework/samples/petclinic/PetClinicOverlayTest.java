@@ -69,10 +69,19 @@ class PetClinicOverlayTest {
         JsonNode original = json(DOCS);
         JsonNode catalog = json(CATALOG);
         assertThat(original.at("/info/title").asString()).isEqualTo("REST Petclinic backend API documentation");
+        assertThat(original.at("/info/license/extensions").isMissingNode()).isTrue();
+        assertThat(original.at("/components/schemas/User").isObject()).isTrue();
         assertThat(original.at(OWNERS + "/x-catalog").isMissingNode()).isTrue();
         assertThat(original.at("/paths/~1api~1users/post").isObject()).isTrue();
         assertThat(original.at("/paths/~1api~1v2~1owners/get").isObject()).isTrue();
         assertThat(catalog.at("/info/title").asString()).isEqualTo("PetClinic Business Catalog");
+        assertThat(catalog.at("/info/license/extensions").isMissingNode()).isTrue();
+        assertThat(catalog.at("/components/schemas/User").isMissingNode()).isTrue();
+        assertThat(catalog.at("/components/schemas/Role").isMissingNode()).isTrue();
+        for (var tag : catalog.get("tags")) {
+            assertThat(tag.path("name").asString()).isNotEqualTo("users");
+        }
+        assertThat(catalog.toString()).doesNotContain("#/components/schemas/User", "#/components/schemas/Role");
         assertThat(catalog.at("/paths/~1api~1users").isMissingNode()).isTrue();
         assertThat(catalog.at("/paths/~1api~1v2~1owners").isMissingNode()).isTrue();
         assertThat(catalog.at(OWNERS + "/operationId").asString()).isEqualTo("listOwners");

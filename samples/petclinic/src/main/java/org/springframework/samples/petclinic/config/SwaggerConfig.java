@@ -1,5 +1,6 @@
 /*
  * Copyright 2016 the original author or authors.
+ * Modified for this sample to omit the empty License extensions map from the generated document.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,8 +20,6 @@ package org.springframework.samples.petclinic.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-
-import java.util.Collections;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -63,7 +62,6 @@ public class SwaggerConfig {
         License petClinicLicense = new License();
         petClinicLicense.setName("Apache 2.0");
         petClinicLicense.setUrl("http://www.apache.org/licenses/LICENSE-2.0");
-        petClinicLicense.setExtensions(Collections.emptyMap());
         return petClinicLicense;
     }
 
