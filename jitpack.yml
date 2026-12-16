@@ -1,0 +1,4 @@
+jdk:
+  - openjdk17
+install:
+  - sh ./mvnw -B -ntp clean install

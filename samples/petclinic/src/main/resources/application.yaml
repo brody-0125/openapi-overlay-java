@@ -1,0 +1,68 @@
+server:
+  address: 127.0.0.1
+  port: 9966
+
+spring:
+  profiles:
+    active: h2,spring-data-jpa
+  datasource:
+    generate-unique-name: true
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/h2/schema.sql
+      data-locations: classpath:db/h2/data.sql
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  messages:
+    basename: messages/messages
+petclinic:
+  security:
+    enable: false
+
+springdoc:
+  packages-to-scan: org.springframework.samples.petclinic
+  swagger-ui:
+    show-extensions: true
+    urls-primary-name: PetClinic Catalog
+    urls:
+      - name: Original
+        url: /v3/api-docs
+
+openapi:
+  catalog:
+    enabled: true
+    origin: ${PETCLINIC_ORIGIN:http://127.0.0.1:9966}
+    items:
+      - href: /api/owners
+        title: Find a pet owner
+        links:
+          - rel: service-desc
+            href: /v3/api-docs/catalog
+            type: application/json
+          - rel: service-doc
+            href: /swagger-ui/index.html
+            type: text/html
+      - href: /api/visits
+        title: Review visits
+        links:
+          - rel: service-desc
+            href: /v3/api-docs/catalog
+            type: application/json
+          - rel: service-doc
+            href: /swagger-ui/index.html
+            type: text/html
+  overlay:
+    locations:
+      - classpath:overlays/clinic.yaml
+      - classpath:overlays/catalog.yaml
+    document-uri: classpath:/petclinic-api.yaml
+    fail-on-unmatched-target: true
+    springdoc:
+      enabled: true
+      group: catalog
+      display-name: PetClinic Catalog
+      paths-to-match: /api/**
+      paths-to-exclude: /api/v2/**

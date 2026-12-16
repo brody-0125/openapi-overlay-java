@@ -1,0 +1,10 @@
+target/
+.idea/
+*.iml
+.matrix-repository/
+.matrix-results/
+.flattened-pom.xml
+*.zip
+*.log
+/verification.csv
+/release-verification/

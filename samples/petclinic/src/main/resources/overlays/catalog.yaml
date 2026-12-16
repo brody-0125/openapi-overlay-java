@@ -1,0 +1,32 @@
+overlay: 1.2.0
+extends: ../petclinic-api.yaml
+info:
+  title: PetClinic business capabilities
+  version: '1'
+components:
+  actions:
+    ownerLookup:
+      fields:
+        update:
+          x-catalog:
+            capability: owner-management
+            functions: [find-owner, schedule-visit]
+    visitManagement:
+      fields:
+        update:
+          x-catalog:
+            capability: visit-management
+            functions: [schedule-visit]
+actions:
+  - target: "$.paths.*[?@.operationId == 'listOwners' || @.operationId == 'getOwner']"
+    $ref: '#/components/actions/ownerLookup'
+  - target: "$.paths.*[?@.operationId == 'addVisitToOwner']"
+    $ref: '#/components/actions/visitManagement'
+  - target: "$.paths.*[?@.operationId == 'listVisits']"
+    $ref: '#/components/actions/visitManagement'
+  - target: "$.paths.*[?@.operationId == 'listVisits']['x-catalog'].functions"
+    update: review-visits
+  - target: "$.paths.*.*['x-catalog']"
+    copy: "$.info['x-catalog']"
+  - target: "$.paths['/api/users']"
+    remove: true

@@ -1,0 +1,12 @@
+overlay: 1.2.0
+info: {title: Catalog, version: '1'}
+components:
+  actions:
+    commerce:
+      fields:
+        update:
+          x-catalog:
+            domain: commerce
+actions:
+  - target: "$.paths.*[?@.operationId == 'listOrders']"
+    $ref: '#/components/actions/commerce'

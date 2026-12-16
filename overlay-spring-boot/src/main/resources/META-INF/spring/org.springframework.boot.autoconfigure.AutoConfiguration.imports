@@ -1,0 +1,2 @@
+io.overlay12.boot.OverlayAutoConfiguration
+io.overlay12.boot.catalog.ApiCatalogAutoConfiguration

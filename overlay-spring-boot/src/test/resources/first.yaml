@@ -1,0 +1,3 @@
+overlay: 1.2.0
+info: {title: Catalog, version: '1'}
+actions: [{target: '$', update: {k: 1}}]

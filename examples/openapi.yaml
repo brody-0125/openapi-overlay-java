@@ -1,0 +1,8 @@
+openapi: 3.1.0
+info: {title: Order Service, version: '1'}
+paths:
+  /orders:
+    get:
+      operationId: listOrders
+      responses:
+        '200': {description: OK}

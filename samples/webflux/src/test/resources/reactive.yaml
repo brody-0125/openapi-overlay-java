@@ -1,0 +1,7 @@
+overlay: 1.2.0
+info: { title: Visits, version: '1' }
+actions:
+  - target: "$.paths.*[?@.operationId == 'listVisits']"
+    update:
+      x-catalog:
+        channel: reactive

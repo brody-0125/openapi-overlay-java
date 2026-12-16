@@ -1,0 +1,15 @@
+overlay: 1.2.0
+$self: ./clinic.yaml
+extends: ../petclinic-api.yaml
+info:
+  title: PetClinic service metadata
+  version: '1'
+actions:
+  - target: $.info
+    update:
+      x-catalog:
+        domain: veterinary-care
+        system: petclinic
+        owner: clinic-team
+  - target: $.info.title
+    update: PetClinic Business Catalog
