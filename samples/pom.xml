@@ -20,6 +20,7 @@
     <maven.compiler.parameters>true</maven.compiler.parameters>
     <boot.version>4.2.0</boot.version>
     <springdoc.version>3.3.0</springdoc.version>
+    <overlay.group-id>io.github.brody-0125</overlay.group-id>
     <overlay.version>0.2.0</overlay.version>
     <maven.install.skip>true</maven.install.skip>
     <maven.deploy.skip>true</maven.deploy.skip>
@@ -39,6 +40,9 @@
   <profiles>
     <profile>
       <id>jitpack</id>
+      <properties>
+        <overlay.group-id>com.github.brody-0125.openapi-overlay-java</overlay.group-id>
+      </properties>
       <repositories>
         <repository>
           <id>central</id>

@@ -20,12 +20,12 @@
       <version>${springdoc.version}</version>
     </dependency>
     <dependency>
-      <groupId>com.github.brody-0125.openapi-overlay-java</groupId>
+      <groupId>${overlay.group-id}</groupId>
       <artifactId>overlay-spring-boot-starter-springdoc</artifactId>
       <version>${overlay.version}</version>
     </dependency>
     <dependency>
-      <groupId>com.github.brody-0125.openapi-overlay-java</groupId>
+      <groupId>${overlay.group-id}</groupId>
       <artifactId>overlay-spring-boot-starter-api-catalog</artifactId>
       <version>${overlay.version}</version>
     </dependency>

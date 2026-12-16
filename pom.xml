@@ -11,7 +11,7 @@
     <relativePath/>
   </parent>
 
-  <groupId>com.github.brody-0125.openapi-overlay-java</groupId>
+  <groupId>io.github.brody-0125</groupId>
   <artifactId>overlay-parent</artifactId>
   <version>0.2.0</version>
   <packaging>pom</packaging>

@@ -65,6 +65,8 @@ These are project tests. The OpenAPI Initiative has not certified this implement
 
 ## Verify published artifacts
 
+Local builds install under `io.github.brody-0125`. JitPack maps the installed modules to the public group `com.github.brody-0125.openapi-overlay-java`. The `jitpack` profile in the samples switches both the group and the repository.
+
 [JitPack](https://docs.jitpack.io/building/#multi-module-projects) builds tagged revisions using [jitpack.yml](../jitpack.yml). Tags use the Maven version, for example `0.2.0`. Only the library modules participate in the default build. The release POMs carry explicit dependency versions, and the build attaches source JARs.
 
 To test a published tag, check it out and use the [JitPack verification script](../scripts/verify-jitpack.ps1) with a new local Maven repository. The script builds only the consumers. It verifies the recorded repository for every POM and JAR, checks the module coordinates and compares the downloaded JARs with the copies inside PetClinic.

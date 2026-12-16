@@ -1,7 +1,5 @@
 jdk:
   - openjdk17
-before_install:
-  # JitPack also scans unrelated pom.xml files. Keep the independent consumer reactor out of its index.
-  - mv samples/pom.xml samples/consumer-pom.xml
 install:
   - sh ./mvnw -B -ntp clean install
+  - sha256sum "$HOME"/.m2/repository/io/github/brody-0125/overlay-*/*/*.jar
