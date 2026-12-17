@@ -36,7 +36,7 @@ The overlays change documentation only. Hiding a path leaves its handler and acc
 
 ## Install
 
-Choose the [JitPack](https://jitpack.io/#brody-0125/openapi-overlay-java/0.2.1) modules your application needs.
+Choose the [JitPack](https://jitpack.io/#brody-0125/openapi-overlay-java/0.2.2) modules your application needs.
 
 | Use case | Artifact |
 | --- | --- |
@@ -59,7 +59,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.github.brody-0125.openapi-overlay-java:overlay-spring-boot-starter-springdoc:0.2.1")
+    implementation("com.github.brody-0125.openapi-overlay-java:overlay-spring-boot-starter-springdoc:0.2.2")
 }
 ```
 
@@ -75,7 +75,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.github.brody-0125.openapi-overlay-java:overlay-spring-boot-starter-springdoc:0.2.1'
+    implementation 'com.github.brody-0125.openapi-overlay-java:overlay-spring-boot-starter-springdoc:0.2.2'
 }
 ```
 

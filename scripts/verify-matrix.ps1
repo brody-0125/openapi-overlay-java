@@ -141,9 +141,9 @@ try {
     }
     $artifacts = @(Get-OverlayArtifacts)
     $artifacts | Export-Csv (Join-Path $results 'artifacts.csv') -Encoding utf8
-    $expected = @($artifacts | Where-Object File -Like "*-$Version.jar" |
+    $expected = @($artifacts | Where-Object File -Like '*.jar' |
         ForEach-Object { "$($_.SHA256)  $($_.File)" })
-    if ($expected.Count -ne $modules.Count) { throw 'Missing binary artifacts' }
+    if ($expected.Count -ne 2 * $modules.Count) { throw 'Missing binary or source artifacts' }
 
     $rows = @()
     foreach ($pair in $pairs) {
@@ -155,8 +155,8 @@ try {
             $tasks += ":samples:$($sample):test", '--rerun'
         }
         Invoke-OverlayGradle $pair ($tasks + ':samples:check')
-        $packaged = @(Get-Content 'samples/petclinic/build/reports/overlay.sha256')
-        if (Compare-Object $expected $packaged) { throw "Mismatched packaged JARs for $pair" }
+        $resolved = @(Get-Content 'samples/petclinic/build/reports/overlay.sha256')
+        if (Compare-Object $expected $resolved) { throw "Mismatched packaged or source JARs for $pair" }
 
         $xml = Get-Content 'samples/petclinic/build/test-results/test/TEST-*PetClinicOverlayTest.xml' -Raw
         if ($xml -notmatch 'PETCLINIC_RUNTIME boot=(\S+) springdoc=(\S+) mapper=(\S+) java=(\S+)') {
@@ -173,7 +173,9 @@ try {
             WebFlux = Read-OverlayTests 'samples/webflux'
             Standalone = Read-OverlayTests 'samples/standalone'
             CatalogHttps = Read-OverlayTests 'samples/catalog'
-            IdenticalJars = $packaged.Count; Source = "$Source $Version"; Status = 'PASS'
+            IdenticalJars = @($resolved -like "*-$Version.jar").Count
+            IdenticalSources = @($resolved -like "*-$Version-sources.jar").Count
+            Source = "$Source $Version"; Status = 'PASS'
         }
         $rows | Export-Csv (Join-Path $results 'compatibility.csv') -Encoding utf8
     }

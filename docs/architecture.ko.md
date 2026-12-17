@@ -1,4 +1,4 @@
-# 설계 검토 · Overlay 0.2.1
+# 설계 검토 · Overlay 0.2.2
 
 ## 결정
 
@@ -56,8 +56,8 @@ flowchart TD
 - 두 자동 설정 모듈의 대상 기술 의존성은 `compileOnly`로 선언한다. 엔진과 통합 코드를 직접 조합할 때만 자동 설정 모듈을 단독 참조한다.
 - `overlay-core`의 JSON 및 YAML 처리는 Jackson 3을 사용한다. Springdoc의 Jackson 2 연동은 어댑터 내부에서만 필요하다. 이를 최신 Springdoc 앱으로 전이하지 않는다.
 - [샘플 공통 설정](../buildSrc/src/main/kotlin/overlay.sample.gradle.kts)에서 각 앱이 선택한 Spring Boot BOM을 `enforcedPlatform`으로 적용한다. 전이 의존성이 더 높은 버전을 요구해도 검증 대상 버전으로 실행한다.
-- [라이브러리 공통 설정](../buildSrc/src/main/kotlin/overlay.library.gradle.kts)에서 7개 모듈만 배포한다. 각 모듈에 독립적인 POM과 Gradle Module Metadata를 생성한다.
-- 기본 빌드는 프로젝트 의존성을 사용한다. `-PoverlaySource=local` 또는 `-PoverlaySource=jitpack`을 지정하면 [선택한 저장소](../settings.gradle.kts)의 라이브러리를 사용한다. [검증 작업](../buildSrc/src/main/kotlin/VerifyOverlayJars.kt)은 실제로 선택된 JAR 7개와 PetClinic 실행 파일에 포함된 JAR을 SHA-256으로 대조한다.
+- [라이브러리 공통 설정](../buildSrc/src/main/kotlin/overlay.library.gradle.kts)에서 7개 모듈만 배포한다. 각 모듈에 독립적인 POM과 Gradle Module Metadata를 생성한다. JitPack은 소스 JAR의 경로를 바이너리 경로로 덮어쓰기 때문에 JitPack 배포에서만 `.module` 생성을 끈다. Gradle은 이 경우 POM과 `sources` 분류자를 사용한다.
+- 기본 빌드는 프로젝트 의존성을 사용한다. `-PoverlaySource=local` 또는 `-PoverlaySource=jitpack`을 지정하면 [선택한 저장소](../settings.gradle.kts)의 라이브러리를 사용한다. [검증 작업](../buildSrc/src/main/kotlin/VerifyOverlayJars.kt)은 Gradle이 선택한 JAR 7개와 PetClinic 실행 파일에 포함된 JAR을 SHA-256으로 대조한다. 소스 JAR 7개도 Gradle로 받아 검증한다.
 
 ## 일어나는 순서와 실패 지점
 

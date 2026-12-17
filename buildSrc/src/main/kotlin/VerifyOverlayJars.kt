@@ -12,8 +12,8 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
 
-/** Compare the runtime dependencies to the libraries packaged by Spring Boot. */
-@DisableCachingByDefault(because = "The check only reads seven small entries in the application archive")
+/** Check the libraries packaged by Spring Boot and the source archives Gradle resolves for them. */
+@DisableCachingByDefault(because = "Comparing the local archives is inexpensive")
 abstract class VerifyOverlayJars : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -23,6 +23,10 @@ abstract class VerifyOverlayJars : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
     abstract val libraries: ConfigurableFileCollection
 
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val sourceArchives: ConfigurableFileCollection
+
     @get:OutputFile
     abstract val checksums: RegularFileProperty
 
@@ -30,6 +34,11 @@ abstract class VerifyOverlayJars : DefaultTask() {
     fun verify() {
         val files = libraries.files.sortedBy { it.name }
         check(files.size == 7) { "Expected seven Overlay libraries, got ${files.map { it.name }}" }
+        val sources = sourceArchives.files.sortedBy { it.name }
+        val expected = files.map { "${it.nameWithoutExtension}-sources.jar" }.sorted()
+        check(sources.map { it.name } == expected) {
+            "Expected source archives $expected, Gradle resolved ${sources.map { it.name }}"
+        }
         val digest = MessageDigest.getInstance("SHA-256")
         val hashes = ZipFile(applicationJar.get().asFile).use { archive ->
             files.map { file ->
@@ -42,6 +51,10 @@ abstract class VerifyOverlayJars : DefaultTask() {
                 "${HexFormat.of().formatHex(hash)}  ${file.name}"
             }
         }
-        checksums.get().asFile.writeText(hashes.joinToString("\n", postfix = "\n"))
+        val sourceHashes = sources.map { file ->
+            val hash = digest.digest(file.readBytes())
+            "${HexFormat.of().formatHex(hash)}  ${file.name}"
+        }
+        checksums.get().asFile.writeText((hashes + sourceHashes).joinToString("\n", postfix = "\n"))
     }
 }

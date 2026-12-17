@@ -101,9 +101,9 @@ For direct model access, `SpringdocOverlay.transform(input)` returns a new model
 
 See [customization tests](../overlay-spring-boot/src/test/java/io/overlay12/boot/CustomizationTest.java) and [Springdoc conditions](../overlay-springdoc/src/test/java/io/overlay12/springdoc/SpringdocConfigurationTest.java) for the bean replacement rules.
 
-## Upgrading from 0.2.0
+## Upgrading from 0.2.0 or 0.2.1
 
-Change the dependency version to `0.2.1`. The published group, module names and Java API stay the same. If you build from source, use `./gradlew clean build` and look for JARs under each module's `build/libs` directory. See [verification](testing.md) for the sample and publication tasks.
+Change the dependency version to `0.2.2`. The published group, module names and Java API stay the same. If you build from source, use `./gradlew clean build` and look for JARs under each module's `build/libs` directory. See [verification](testing.md) for the sample and publication tasks.
 
 ## Upgrading from 0.1.0
 

@@ -10,6 +10,12 @@ val bootVersion = providers.gradleProperty("bootVersion").get()
 
 java.withSourcesJar()
 
+// JitPack rewrites the sources variant to point to the binary. Let Gradle resolve
+// the standard sources classifier from the POM for this repository only.
+if (providers.gradleProperty("jitpack").isPresent) {
+    tasks.withType<GenerateModuleMetadata>().configureEach { enabled = false }
+}
+
 // The test classpath includes optional integrations. Consumers select them through the starters.
 configurations.testImplementation {
     extendsFrom(configurations.compileOnly.get())

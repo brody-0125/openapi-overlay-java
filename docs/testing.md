@@ -36,7 +36,7 @@ Publish to an isolated repository in `.matrix-repository` and resolve the seven 
 ./gradlew -PoverlaySource=local "-PbootVersion=4.1.3" "-PspringdocVersion=3.2.0" :samples:check
 ```
 
-To use a different directory, add `-PverificationRepo=/absolute/path` to the publication and sample commands. Keep the quotes around version arguments in PowerShell. The app applies its own Boot BOM. The [packaging check](../buildSrc/src/main/kotlin/VerifyOverlayJars.kt) verifies all seven library JARs in `BOOT-INF/lib` against the resolved dependencies. It writes `samples/petclinic/build/reports/overlay.sha256`. In binary mode the check accepts only modules with the selected group and version.
+To use a different directory, add `-PverificationRepo=/absolute/path` to the publication and sample commands. Keep the quotes around version arguments in PowerShell. The app applies its own Boot BOM. The [packaging check](../buildSrc/src/main/kotlin/VerifyOverlayJars.kt) verifies all seven library JARs in `BOOT-INF/lib` against the resolved dependencies. It also requests the source archives for the same modules through a [Gradle artifact view](https://docs.gradle.org/current/userguide/artifact_views.html). It writes the 14 SHA-256 hashes to `samples/petclinic/build/reports/overlay.sha256`. In binary mode the check accepts only modules with the selected group and version.
 
 ## Compatibility matrix
 
@@ -76,7 +76,9 @@ These are project tests. The OpenAPI Initiative has not certified this implement
 
 ## Verify JitPack
 
-[JitPack](https://docs.jitpack.io/building/#multi-module-projects) runs the [Gradle build](../jitpack.yml) with `-PlibrariesOnly` and `publishToMavenLocal`. The release tag matches `overlayVersion` in [gradle.properties](../gradle.properties). The public coordinates are `com.github.brody-0125.openapi-overlay-java:<module>:0.2.1`. Only library modules apply the publication plugin.
+[JitPack](https://docs.jitpack.io/building/#multi-module-projects) runs the [Gradle build](../jitpack.yml) with `-PlibrariesOnly -Pjitpack` and `publishToMavenLocal`. The release tag matches `overlayVersion` in [gradle.properties](../gradle.properties). The public coordinates are `com.github.brody-0125.openapi-overlay-java:<module>:0.2.2`. Only library modules apply the publication plugin.
+
+On JitPack, `-Pjitpack` [disables Gradle Module Metadata](https://docs.gradle.org/current/userguide/publishing_gradle_module_metadata.html). JitPack rewrote the `sources` URLs in the 0.2.1 metadata to point to binary JARs. With the POM and `-sources.jar` files, Gradle resolves both correctly. Local publications still include Gradle Module Metadata.
 
 Use a published tag's checkout and run the samples against JitPack.
 
@@ -84,9 +86,9 @@ Use a published tag's checkout and run the samples against JitPack.
 ./gradlew -PoverlaySource=jitpack :samples:check
 ```
 
-For an independent download check, the [JitPack script](../scripts/verify-jitpack.ps1) downloads each binary JAR, source JAR and POM, checks the coordinates and compares the binary SHA-256 values with the packaged libraries. The script writes `artifacts.csv` and `compatibility.csv` to `.matrix-results/jitpack`. For a cold download, pass a new directory as `-GradleUserHome`.
+For an independent download check, the [JitPack script](../scripts/verify-jitpack.ps1) downloads each binary JAR, source JAR and POM, checks the coordinates and compares the hashes of all 14 JARs with the packaged libraries and the source archives Gradle selected. The script writes `artifacts.csv` and `compatibility.csv` to `.matrix-results/jitpack`. For a cold download, pass a new directory as `-GradleUserHome`.
 
 ```powershell
-./scripts/verify-jitpack.ps1 -GradleUserHome .matrix-repository/fresh-0.2.1
+./scripts/verify-jitpack.ps1 -GradleUserHome .matrix-repository/fresh-0.2.2
 ./scripts/verify-jitpack.ps1 -Boot 4.0.10 -Springdoc 3.0.3
 ```

@@ -1,3 +1,4 @@
+import org.gradle.api.artifacts.component.ComponentIdentifier
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
@@ -83,22 +84,33 @@ tasks.test {
 val useProjects = providers.gradleProperty("overlaySource").orElse("project").get() == "project"
 val overlayGroup = providers.gradleProperty("overlayGroup").get()
 val overlayVersion = providers.gradleProperty("overlayVersion").get()
-val overlayArtifacts = configurations.runtimeClasspath.get().incoming.artifactView {
-    componentFilter { component ->
-        when (component) {
-            is ProjectComponentIdentifier -> useProjects && component.projectName.startsWith("overlay-")
-            is ModuleComponentIdentifier -> !useProjects && component.group == overlayGroup &&
-                component.version == overlayVersion
-            else -> false
-        }
+val isOverlay = Spec<ComponentIdentifier> { component ->
+    when (component) {
+        is ProjectComponentIdentifier -> useProjects && component.projectName.startsWith("overlay-")
+        is ModuleComponentIdentifier -> !useProjects && component.group == overlayGroup &&
+            component.version == overlayVersion
+        else -> false
+    }
+}
+val runtime = configurations.runtimeClasspath.get().incoming
+val overlayArtifacts = runtime.artifactView { componentFilter(isOverlay) }
+val overlaySources = runtime.artifactView {
+    componentFilter(isOverlay)
+    withVariantReselection()
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.DOCUMENTATION))
+        attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
+        attribute(DocsType.DOCS_TYPE_ATTRIBUTE, objects.named(DocsType.SOURCES))
     }
 }
 
 val verifyOverlayJars = tasks.register<VerifyOverlayJars>("verifyOverlayJars") {
     group = "verification"
-    description = "Check the seven resolved Overlay libraries inside the PetClinic bootJar."
+    description = "Check all seven packaged libraries and their Gradle source attachments."
     applicationJar.set(tasks.bootJar.flatMap { it.archiveFile })
     libraries.from(overlayArtifacts.files)
+    sourceArchives.from(overlaySources.files)
     checksums.set(layout.buildDirectory.file("reports/overlay.sha256"))
 }
 

@@ -1,4 +1,4 @@
 jdk:
   - openjdk17
 install:
-  - ./gradlew --no-daemon --max-workers=2 -PlibrariesOnly -PoverlayVersion="$VERSION" clean build publishToMavenLocal && sha256sum overlay-*/build/libs/*.jar
+  - ./gradlew --no-daemon --max-workers=2 -PlibrariesOnly -Pjitpack -PoverlayVersion="$VERSION" clean build publishToMavenLocal && sha256sum overlay-*/build/libs/*.jar
