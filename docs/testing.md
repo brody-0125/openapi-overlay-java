@@ -1,17 +1,21 @@
 # Verification
 
-Use JDK 17 or later. The repository includes the Maven wrapper. Use `.\mvnw.cmd` on Windows.
+Use JDK 17 or later. The Gradle Wrapper downloads Gradle 9.9.4 and checks the distribution against its SHA-256 digest. On Windows use `.\gradlew.bat` instead of `./gradlew`.
 
-## Libraries and sample apps
+## Build and test
 
-```sh
-./mvnw clean verify
-./mvnw -Ppetclinic,webflux clean verify
-./mvnw clean install
-./mvnw -f samples/pom.xml clean verify
-```
+Run commands from the repository root.
 
-In PowerShell, quote the combined profile argument as `"-Ppetclinic,webflux"`. The first command tests the seven library modules. The second also starts the PetClinic MVC and WebFlux HTTP tests. The final two commands install the libraries and exercise all four independent consumers. The samples use a separate parent and never install or deploy their own artifacts.
+| Command | What it runs |
+| --- | --- |
+| `./gradlew clean build` | Seven libraries, all four samples and the PetClinic packaging check |
+| `./gradlew -PlibrariesOnly clean build` | The libraries and their tests |
+| `./gradlew :overlay-core:test` | The Overlay engine tests and upstream fixtures |
+| `./gradlew :samples:check` | All consumer tests and the packaged JAR comparison |
+| `./gradlew :samples:petclinic:bootRun` | PetClinic on the loopback interface |
+| `./gradlew :samples:petclinic:bootJar` | The executable `samples/petclinic/build/libs/petclinic-overlay.jar` |
+
+The default sample build uses project dependencies. The OpenAPI Generator task creates the Java interfaces and DTOs under `samples/petclinic/build/generated/openapi`. MapStruct runs during Java compilation.
 
 | Consumer | Checks |
 | --- | --- |
@@ -20,15 +24,28 @@ In PowerShell, quote the combined profile argument as `"-Ppetclinic,webflux"`. T
 | [Standalone](../samples/standalone/src/test/java/example/standalone/StarterConsumerTest.java) | Base starter without a web stack, Springdoc, the catalog library or Jackson 2 |
 | [Catalog over HTTPS](../samples/catalog/src/test/java/example/catalog/CatalogHttpsTest.java) | Catalog starter without Springdoc or the Overlay engine, a custom catalog bean and a loopback TLS connection using a temporary certificate |
 
-The HTTPS test requires the JDK's `keytool`. The client trusts its own temporary certificate and leaves the machine's trust store unchanged. PetClinic writes `original.json`, `catalog.json` and `linkset.json` to `samples/petclinic/target/comparison`.
+The HTTPS test requires the JDK's `keytool`. The client trusts its own temporary certificate and leaves the machine's trust store unchanged. PetClinic writes `original.json`, `catalog.json` and `linkset.json` to `samples/petclinic/build/comparison`.
+
+## Test the published form locally
+
+Publish to an isolated repository in `.matrix-repository` and resolve the seven modules from that directory. These commands leave the user's Maven cache untouched.
+
+```sh
+./gradlew -PlibrariesOnly clean build publishAllPublicationsToVerificationRepository
+./gradlew -PoverlaySource=local :samples:check
+./gradlew -PoverlaySource=local "-PbootVersion=4.1.3" "-PspringdocVersion=3.2.0" :samples:check
+```
+
+To use a different directory, add `-PverificationRepo=/absolute/path` to the publication and sample commands. Keep the quotes around version arguments in PowerShell. The app applies its own Boot BOM. The [packaging check](../buildSrc/src/main/kotlin/VerifyOverlayJars.kt) verifies all seven library JARs in `BOOT-INF/lib` against the resolved dependencies. It writes `samples/petclinic/build/reports/overlay.sha256`. In binary mode the check accepts only modules with the selected group and version.
 
 ## Compatibility matrix
 
-PowerShell 7 runs the [matrix script](../scripts/verify-matrix.ps1). Each invocation builds the libraries once, then resolves them from an isolated local Maven repository. The script checks the actual Boot and Springdoc versions at runtime, fails on test errors or skips, and compares the SHA-256 hashes of the seven JARs inside PetClinic with the original build.
+The [matrix script](../scripts/verify-matrix.ps1) requires PowerShell 7. The local run builds and publishes once. For each pair it reruns the sample tests, reads Gradle's JUnit XML reports, rejects errors and skips, and checks the runtime versions and packaged JARs.
 
 ```powershell
 ./scripts/verify-matrix.ps1 -Suite Latest
 ./scripts/verify-matrix.ps1 -Suite Full
+./scripts/verify-matrix.ps1 -Source JitPack -Suite Full
 ```
 
 | Suite | Coverage |
@@ -44,13 +61,7 @@ PowerShell 7 runs the [matrix script](../scripts/verify-matrix.ps1). Each invoca
 | 4.1.0 through 4.1.3 | 3.1.0, 3.1.1, 3.2.0, 3.2.1 | 16 |
 | 4.2.0 | 3.2.1, 3.3.0 | 2 |
 
-The lists are pinned so subsequent releases cannot change the scope of a run. Check `.matrix-results/compatibility.csv`, `sha256.txt` and the per-pair logs. Set `-Repository` and `-Report` to select different directories.
-
-To run one pair after `./mvnw clean install`, use the independent samples build.
-
-```sh
-./mvnw -f samples/pom.xml -Dboot.version=4.1.3 -Dspringdoc.version=3.2.0 clean verify
-```
+See `.matrix-results/compatibility.csv`, `artifacts.csv` and the per-pair Gradle logs. Use `-Report` for a different report directory or `-GradleUserHome` for an isolated Gradle cache. The local run also accepts `-Repository` for its publication directory.
 
 ## Overlay fixtures
 
@@ -63,16 +74,19 @@ Two adaptations matter when interpreting the results.
 
 These are project tests. The OpenAPI Initiative has not certified this implementation.
 
-## Verify published artifacts
+## Verify JitPack
 
-Local builds install under `io.github.brody-0125`. JitPack maps the installed modules to the public group `com.github.brody-0125.openapi-overlay-java`. The `jitpack` profile in the samples switches both the group and the repository.
+[JitPack](https://docs.jitpack.io/building/#multi-module-projects) runs the [Gradle build](../jitpack.yml) with `-PlibrariesOnly` and `publishToMavenLocal`. The release tag matches `overlayVersion` in [gradle.properties](../gradle.properties). The public coordinates are `com.github.brody-0125.openapi-overlay-java:<module>:0.2.1`. Only library modules apply the publication plugin.
 
-[JitPack](https://docs.jitpack.io/building/#multi-module-projects) builds tagged revisions using [jitpack.yml](../jitpack.yml). Tags use the Maven version, for example `0.2.0`. Only the library modules participate in the default build. The release POMs carry explicit dependency versions, and the build attaches source JARs.
+Use a published tag's checkout and run the samples against JitPack.
 
-To test a published tag, check it out and use the [JitPack verification script](../scripts/verify-jitpack.ps1) with a new local Maven repository. The script builds only the consumers. It verifies the recorded repository for every POM and JAR, checks the module coordinates and compares the downloaded JARs with the copies inside PetClinic.
-
-```powershell
-./scripts/verify-jitpack.ps1 -Repository .matrix-repository/fresh-0.2.0
+```sh
+./gradlew -PoverlaySource=jitpack :samples:check
 ```
 
-The script writes artifact URLs and SHA-256 values to `.matrix-results/jitpack/artifacts.csv`. To run just the consumers with Maven, use `./mvnw -f samples/pom.xml -Pjitpack -U clean verify` with a fresh local repository.
+For an independent download check, the [JitPack script](../scripts/verify-jitpack.ps1) downloads each binary JAR, source JAR and POM, checks the coordinates and compares the binary SHA-256 values with the packaged libraries. The script writes `artifacts.csv` and `compatibility.csv` to `.matrix-results/jitpack`. For a cold download, pass a new directory as `-GradleUserHome`.
+
+```powershell
+./scripts/verify-jitpack.ps1 -GradleUserHome .matrix-repository/fresh-0.2.1
+./scripts/verify-jitpack.ps1 -Boot 4.0.10 -Springdoc 3.0.3
+```

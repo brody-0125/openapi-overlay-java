@@ -31,6 +31,7 @@ class PetClinicOverlayTest {
     private static final HttpClient CLIENT = HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(15)).build();
     private static final String DOCS = "/v3/api-docs";
+    private static final Path SNAPSHOTS = Path.of(System.getProperty("petclinic.snapshots", "build/comparison"));
     private static final String CATALOG = DOCS + "/catalog";
     private static final String OWNERS = "/paths/~1api~1owners/get";
     private static final String VISITS = "/paths/~1api~1visits/get";
@@ -41,7 +42,7 @@ class PetClinicOverlayTest {
     @Autowired OverlayPipeline pipeline;
 
     @Test
-    void runtimeVersionsMatchTheConsumerPom() throws Exception {
+    void runtimeVersionsMatchTheRequestedVersions() throws Exception {
         var metadata = new Properties();
         try (var in = ObjectMapperProvider.class.getResourceAsStream(
                 "/META-INF/maven/org.springdoc/springdoc-openapi-starter-common/pom.properties")) {
@@ -96,7 +97,7 @@ class PetClinicOverlayTest {
                 || catalog.at("/components/schemas/OwnerDto").isObject()).isTrue();
         assertThat(json(CATALOG)).isEqualTo(catalog);
         assertThat(json(DOCS)).isEqualTo(original);
-        Path snapshots = Files.createDirectories(Path.of("target", "comparison"));
+        Path snapshots = Files.createDirectories(SNAPSHOTS);
         Files.writeString(snapshots.resolve("original.json"), original.toPrettyString());
         Files.writeString(snapshots.resolve("catalog.json"), catalog.toPrettyString());
         System.out.printf("PETCLINIC_PATHS original=%d catalog=%d%n",
@@ -143,7 +144,7 @@ class PetClinicOverlayTest {
                     .isEqualTo(i == 0 ? "owner-management" : "visit-management");
             assertThat(context.at("/service-doc/0/href").asString()).isEqualTo(PUBLIC + "/swagger-ui/index.html");
         }
-        Files.writeString(Files.createDirectories(Path.of("target", "comparison")).resolve("linkset.json"),
+        Files.writeString(Files.createDirectories(SNAPSHOTS).resolve("linkset.json"),
                 body.toPrettyString());
     }
 

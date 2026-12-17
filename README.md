@@ -4,11 +4,10 @@ Add business metadata to an OpenAPI document without editing the generated file.
 
 ## Try it with PetClinic
 
-Run these commands from the repository root with JDK 17 or later. On Windows, use `.\mvnw.cmd` in place of `./mvnw`.
+Use JDK 17 or later. The repository includes the Gradle Wrapper. Run this command from the repository root, using `.\gradlew.bat` on Windows.
 
 ```sh
-./mvnw -Ppetclinic clean verify
-java -jar samples/petclinic/target/petclinic-overlay.jar
+./gradlew :samples:petclinic:bootRun
 ```
 
 Open [Swagger UI](http://127.0.0.1:9966/swagger-ui/index.html). Select **PetClinic Catalog** and expand **GET /api/owners**. The [overlays](samples/petclinic/src/main/resources/overlays) add this field to the operation.
@@ -37,7 +36,7 @@ The overlays change documentation only. Hiding a path leaves its handler and acc
 
 ## Install
 
-Choose the [JitPack](https://jitpack.io/#brody-0125/openapi-overlay-java/0.2.0) modules your application needs.
+Choose the [JitPack](https://jitpack.io/#brody-0125/openapi-overlay-java/0.2.1) modules your application needs.
 
 | Use case | Artifact |
 | --- | --- |
@@ -60,27 +59,24 @@ repositories {
 }
 
 dependencies {
-    implementation("com.github.brody-0125.openapi-overlay-java:overlay-spring-boot-starter-springdoc:0.2.0")
+    implementation("com.github.brody-0125.openapi-overlay-java:overlay-spring-boot-starter-springdoc:0.2.1")
 }
 ```
 
-### Maven
+### Gradle Groovy DSL
 
-```xml
-<repositories>
-  <repository>
-    <id>jitpack.io</id>
-    <url>https://jitpack.io</url>
-  </repository>
-</repositories>
+```groovy
+repositories {
+    mavenCentral()
+    maven {
+        url = uri('https://jitpack.io')
+        content { includeGroup('com.github.brody-0125.openapi-overlay-java') }
+    }
+}
 
-<dependencies>
-  <dependency>
-    <groupId>com.github.brody-0125.openapi-overlay-java</groupId>
-    <artifactId>overlay-spring-boot-starter-springdoc</artifactId>
-    <version>0.2.0</version>
-  </dependency>
-</dependencies>
+dependencies {
+    implementation 'com.github.brody-0125.openapi-overlay-java:overlay-spring-boot-starter-springdoc:0.2.1'
+}
 ```
 
 ### Spring versions
@@ -92,6 +88,8 @@ Use your application's Spring Boot BOM and pick a compatible [Springdoc starter]
 | 4.0.x | 3.0.x | 4.0.10 + 3.0.3 |
 | 4.1.x | 3.1.x or 3.2.x | 4.1.3 + 3.2.1 |
 | 4.2.x | 3.2.1 or 3.3.x | 4.2.0 + 3.3.0 |
+
+If you use Gradle's native dependency management, pin the application's Boot version with `enforcedPlatform`. For example, a Boot 4.1 application can use `implementation(enforcedPlatform("org.springframework.boot:spring-boot-dependencies:4.1.3"))`. The [sample projects](samples) follow this approach. Applications using Spring's dependency management plugin can keep their existing Boot BOM.
 
 ## Publish a Springdoc group
 
@@ -174,6 +172,14 @@ Reuse the compiled overlay across documents. Each call returns its own JSON, YAM
 
 ## Development
 
-Run `./mvnw clean verify` for the libraries. See [testing](docs/testing.md) for the consumer matrix and release checks, or [architecture](docs/architecture.md) for module boundaries and mapper compatibility.
+```sh
+./gradlew clean build
+./gradlew :samples:petclinic:bootJar
+java -jar samples/petclinic/build/libs/petclinic-overlay.jar
+```
+
+The first command builds all seven libraries and tests them with four sample applications. The sample tests use local servers and require the JDK's `keytool`. To build only the libraries, run `./gradlew -PlibrariesOnly clean build`.
+
+See [testing](docs/testing.md) for release verification and the compatibility matrix. The [architecture guide](docs/architecture.md) explains the module boundaries and mapper compatibility.
 
 [Apache License 2.0](LICENSE) · [Third-party notices](THIRD-PARTY.md)

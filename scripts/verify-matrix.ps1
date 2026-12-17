@@ -1,129 +1,183 @@
 #requires -Version 7.0
 <#
-Build the library once, then resolve it as a binary from each independent Boot consumer.
-Use an isolated repository by default. Set -Repository to reuse the same Maven cache across runs.
+Test four consumers against local publications or the binaries delivered by JitPack.
+Use -Boot and -Springdoc for one pair, or -Suite for a pinned set of releases.
 #>
 [CmdletBinding()]
 param(
     [ValidateSet('Latest','Boundaries','Patches','Full')]
     [string]$Suite = 'Latest',
+    [ValidateSet('Local','JitPack')]
+    [string]$Source = 'Local',
+    [string]$Boot,
+    [string]$Springdoc,
     [string]$Repository = (Join-Path $PSScriptRoot '../.matrix-repository'),
-    [string]$Report = (Join-Path $PSScriptRoot '../.matrix-results')
+    [string]$Report = (Join-Path $PSScriptRoot '../.matrix-results'),
+    [string]$GradleUserHome,
+    [string]$Version
 )
 $ErrorActionPreference = 'Stop'
-$repo = (New-Item -ItemType Directory -Path $Repository -Force).FullName
-$results = (New-Item -ItemType Directory -Path $Report -Force).FullName
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$wrapper = Join-Path $root 'mvnw.cmd'
-$modules = ([xml](Get-Content (Join-Path $root 'pom.xml') -Raw)).project.modules.module
-$version = ([xml](Get-Content (Join-Path $root 'pom.xml') -Raw)).project.version
+$results = (New-Item -ItemType Directory -Path $Report -Force).FullName
+$props = ConvertFrom-StringData (Get-Content (Join-Path $root 'gradle.properties') -Raw)
+$group = $props.overlayGroup
+if (!$Version) { $Version = $props.overlayVersion }
+if ($Version -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { throw 'Invalid release version' }
+$modules = @(Get-ChildItem -LiteralPath $root -Directory -Filter 'overlay-*' |
+    Where-Object { Test-Path (Join-Path $_.FullName 'build.gradle.kts') } |
+    Sort-Object Name | Select-Object -ExpandProperty Name)
+if ($modules.Count -ne 7) { throw 'Expected seven library projects' }
+$gradleArgs = @('--console=plain', "-PoverlayVersion=$Version")
+if ($GradleUserHome) {
+    $homeDir = (New-Item -ItemType Directory -Path $GradleUserHome -Force).FullName
+    $gradleArgs += '--gradle-user-home', $homeDir
+}
+if ($Source -eq 'Local') {
+    $repo = (New-Item -ItemType Directory -Path $Repository -Force).FullName
+    $gradleArgs += "-PverificationRepo=$repo"
+}
 $versions = [ordered]@{
     '4.0' = @{ Last = 10; Springdoc = '3.0.0','3.0.1','3.0.2','3.0.3' }
     '4.1' = @{ Last = 3;  Springdoc = '3.1.0','3.1.1','3.2.0','3.2.1' }
     '4.2' = @{ Last = 0;  Springdoc = '3.2.1','3.3.0' }
 }
 
-function Invoke-OverlayMaven([string]$name, [string[]]$goals) {
+function Invoke-OverlayGradle([string]$name, [string[]]$tasks) {
     $log = Join-Path $results "$name.log"
-    $options = @('-B','-ntp','-l',$log,"-Dmaven.repo.local=$repo") + $goals
-    if ($IsWindows) { & $wrapper @options } else { & sh ./mvnw @options }
+    if ($IsWindows) { & .\gradlew.bat @gradleArgs @tasks *> $log }
+    else { & ./gradlew @gradleArgs @tasks *> $log }
     if ($LASTEXITCODE -ne 0) {
-        if (Test-Path $log) { Get-Content $log -Tail 24 | Out-Host }
-        throw "Maven failed. See $log"
+        Get-Content $log -Tail 35 | Out-Host
+        throw "Gradle failed. See $log"
     }
-}
-
-function Test-OverlayArchive([string]$path, [hashtable]$hashes) {
-    $archive = [System.IO.Compression.ZipFile]::OpenRead($path)
-    try {
-        foreach ($name in $hashes.Keys) {
-            $entry = $archive.GetEntry("BOOT-INF/lib/$name")
-            if (!$entry) { throw "Missing $name in $path" }
-            $stream = $entry.Open()
-            try { $actual = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash }
-            finally { $stream.Dispose() }
-            if ($actual -ne $hashes[$name]) { throw "Different library bytes for $name" }
-        }
-    } finally { $archive.Dispose() }
 }
 
 function Read-OverlayTests([string]$module) {
-    $reports = @(Get-ChildItem "$module/target/surefire-reports/TEST-*.xml")
-    if (!$reports.Count) { throw "No test results for $module" }
+    $files = @(Get-ChildItem "$module/build/test-results/test/TEST-*.xml")
     $count = 0
-    foreach ($file in $reports) {
-        $suiteResult = ([xml](Get-Content $file.FullName -Raw)).testsuite
-        if ([int]$suiteResult.errors + [int]$suiteResult.failures + [int]$suiteResult.skipped -ne 0) {
+    foreach ($file in $files) {
+        $test = ([xml](Get-Content $file.FullName -Raw)).testsuite
+        if ([int]$test.errors + [int]$test.failures + [int]$test.skipped -ne 0) {
             throw "Incomplete results for $($file.Name)"
         }
-        $count += [int]$suiteResult.tests
+        $count += [int]$test.tests
     }
+    if (!$count) { throw "No test results for $module" }
     return $count
 }
 
-Push-Location $root
-try {
-    Write-Host "Building Overlay $version once"
-    Invoke-OverlayMaven 'library' @('clean','install')
-    $hashes = @{}
+function Get-OverlayArtifacts {
+    $groupPath = $group.Replace('.', '/')
+    $downloads = (New-Item -ItemType Directory -Path (Join-Path $results 'artifacts') -Force).FullName
     foreach ($id in $modules) {
-        $jarName = "$id-$version.jar"
-        $hashes[$jarName] = (Get-FileHash "$id/target/$jarName" -Algorithm SHA256).Hash
+        foreach ($suffix in '.jar','-sources.jar','.pom') {
+            $file = "$id-$Version$suffix"
+            $relative = "$groupPath/$id/$Version/$file"
+            if ($Source -eq 'JitPack') {
+                $path = Join-Path $downloads $file
+                $uri = "https://jitpack.io/$relative"
+                Invoke-WebRequest -Uri $uri -OutFile $path -MaximumRetryCount 2 -RetryIntervalSec 5 -TimeoutSec 600
+            } else {
+                $path = Join-Path $repo $relative
+                $uri = $relative
+            }
+            $digest = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+            if ($suffix -eq '.pom') {
+                $pom = ([xml](Get-Content $path -Raw)).project
+                if ($pom.groupId -ne $group -or $pom.artifactId -ne $id -or $pom.version -ne $Version) {
+                    throw "Invalid coordinates for $file"
+                }
+            } else {
+                $jar = [IO.Compression.ZipFile]::OpenRead($path)
+                try {
+                    if (!$jar.GetEntry('META-INF/LICENSE')) { throw "Missing license in $file" }
+                } finally { $jar.Dispose() }
+            }
+            [pscustomobject]@{ Module=$id; Version=$Version; File=$file; SHA256=$digest; URL=$uri }
+        }
     }
-    $hashes.Keys | Sort-Object | ForEach-Object { "$($hashes[$_])  $_" } |
-        Set-Content (Join-Path $results 'sha256.txt') -Encoding utf8
-    $libraryTests = 0
-    foreach ($id in 'overlay-core','overlay-api-catalog','overlay-spring-boot','overlay-springdoc') {
-        $libraryTests += Read-OverlayTests $id
+}
+
+function Get-OverlayPairs {
+    if ($Boot -or $Springdoc) {
+        if (!$Boot) { $Boot = $props.bootVersion }
+        if (!$Springdoc) { $Springdoc = $props.springdocVersion }
+        if ($Boot -notmatch '^4\.\d+\.\d+$' -or $Springdoc -notmatch '^3\.\d+\.\d+$') {
+            throw 'Expected a Spring Boot 4.x.y and Springdoc 3.x.y version'
+        }
+        return "$Boot-$Springdoc"
     }
     $pairs = [ordered]@{}
     foreach ($line in $versions.Keys) {
-        $series = $versions[$line]
-        $last = $series.Last
-        $releases = $series.Springdoc
-        $pairs["$line.$last-$($releases[-1])"] = $true
+        $last = $versions[$line].Last
+        $docs = $versions[$line].Springdoc
+        $pairs["$line.$last-$($docs[-1])"] = $true
         if ($Suite -ne 'Latest') {
-            $pairs["$line.0-$($releases[0])"] = $true
-            foreach ($s in $releases) { $pairs["$line.$last-$s"] = $true }
+            $pairs["$line.0-$($docs[0])"] = $true
+            foreach ($doc in $docs) { $pairs["$line.$last-$doc"] = $true }
         }
         if ($Suite -in 'Patches','Full') {
-            foreach ($p in 0..$last) {
-                $pairs["$line.$p-$($releases[-1])"] = $true
+            foreach ($patch in 0..$last) {
+                $pairs["$line.$patch-$($docs[-1])"] = $true
                 if ($Suite -eq 'Full') {
-                    foreach ($s in $releases) { $pairs["$line.$p-$s"] = $true }
+                    foreach ($doc in $docs) { $pairs["$line.$patch-$doc"] = $true }
                 }
             }
         }
     }
+    return $pairs.Keys
+}
+
+Push-Location $root
+try {
+    $pairs = @(Get-OverlayPairs)
+    if ($Source -eq 'Local') {
+        Invoke-OverlayGradle 'library' @('-PlibrariesOnly','clean','build','publishAllPublicationsToVerificationRepository')
+        $libraryTests = 0
+        foreach ($id in $modules) {
+            if (Test-Path "$id/src/test/java") { $libraryTests += Read-OverlayTests $id }
+        }
+        Write-Host "Published $($modules.Count) libraries after $libraryTests tests."
+    }
+    $artifacts = @(Get-OverlayArtifacts)
+    $artifacts | Export-Csv (Join-Path $results 'artifacts.csv') -Encoding utf8
+    $expected = @($artifacts | Where-Object File -Like "*-$Version.jar" |
+        ForEach-Object { "$($_.SHA256)  $($_.File)" })
+    if ($expected.Count -ne $modules.Count) { throw 'Missing binary artifacts' }
 
     $rows = @()
-    foreach ($pair in $pairs.Keys) {
-        $boot,$doc = $pair.Split('-')
-        Write-Host "[$($rows.Count + 1)/$($pairs.Count)] Boot $boot / Springdoc $doc"
-        Invoke-OverlayMaven $pair @('-f','samples/pom.xml',"-Dboot.version=$boot","-Dspringdoc.version=$doc",'clean','verify')
-        $jar = (Resolve-Path 'samples/petclinic/target/petclinic-overlay.jar').Path
-        Test-OverlayArchive $jar $hashes
-        $log = Get-Content (Join-Path $results "$pair.log") -Raw
-        if ($log -notmatch 'PETCLINIC_RUNTIME boot=(\S+) springdoc=(\S+) mapper=(\S+) java=(\S+)') {
+    foreach ($pair in $pairs) {
+        $bootVersion,$docVersion = $pair.Split('-')
+        Write-Host "[$($rows.Count + 1)/$($pairs.Count)] $Source $Version, Boot $bootVersion, Springdoc $docVersion"
+        $tasks = @("-PoverlaySource=$($Source.ToLowerInvariant())",
+            "-PbootVersion=$bootVersion", "-PspringdocVersion=$docVersion")
+        foreach ($sample in 'catalog','standalone','petclinic','webflux') {
+            $tasks += ":samples:$($sample):test", '--rerun'
+        }
+        Invoke-OverlayGradle $pair ($tasks + ':samples:check')
+        $packaged = @(Get-Content 'samples/petclinic/build/reports/overlay.sha256')
+        if (Compare-Object $expected $packaged) { throw "Mismatched packaged JARs for $pair" }
+
+        $xml = Get-Content 'samples/petclinic/build/test-results/test/TEST-*PetClinicOverlayTest.xml' -Raw
+        if ($xml -notmatch 'PETCLINIC_RUNTIME boot=(\S+) springdoc=(\S+) mapper=(\S+) java=(\S+)') {
             throw "Missing runtime report for $pair"
         }
-        if ($Matches[1] -ne $boot -or $Matches[2] -ne $doc) { throw "Version mismatch for $pair" }
+        if ($Matches[1] -ne $bootVersion -or $Matches[2] -ne $docVersion) { throw "Version mismatch for $pair" }
         $mapper = $Matches[3]
         $java = $Matches[4]
-        if ($log -notmatch 'PETCLINIC_PATHS original=(\d+) catalog=(\d+)') { throw "No document comparison for $pair" }
+        if ($xml -notmatch 'PETCLINIC_PATHS original=19 catalog=15') { throw "Wrong document paths for $pair" }
         $rows += [pscustomobject]@{
-            Boot = $boot; Springdoc = $doc; Java = $java; Mapper = $mapper
-            OriginalPaths = $Matches[1]; CatalogPaths = $Matches[2]
+            Boot = $bootVersion; Springdoc = $docVersion; Java = $java; Mapper = $mapper
+            OriginalPaths = 19; CatalogPaths = 15
             PetClinic = Read-OverlayTests 'samples/petclinic'
             WebFlux = Read-OverlayTests 'samples/webflux'
             Standalone = Read-OverlayTests 'samples/standalone'
             CatalogHttps = Read-OverlayTests 'samples/catalog'
-            IdenticalJars = $hashes.Count; Status = 'PASS'
+            IdenticalJars = $packaged.Count; Source = "$Source $Version"; Status = 'PASS'
         }
         $rows | Export-Csv (Join-Path $results 'compatibility.csv') -Encoding utf8
     }
-    Write-Host "Verified $libraryTests library tests and $($rows.Count) consumer combinations."
-    Write-Host "Results in $results"
+    Write-Host "Verified $($rows.Count) combinations. Results in $results"
 } finally {
     Pop-Location
 }

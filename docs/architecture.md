@@ -28,21 +28,23 @@ flowchart TD
 | [overlay-api-catalog](../overlay-api-catalog) | RFC 9727 discovery links and RFC 9264 JSON output | Catalog model or serialization changes |
 | [overlay-spring-boot](../overlay-spring-boot) | Independent auto-configurations for processing and publishing, property binding, resource loading and HTTP handling | Spring lifecycle or HTTP behavior changes |
 | [overlay-springdoc](../overlay-springdoc) | Model conversion, group registration, mapper compatibility | Springdoc changes its public API |
-| [overlay-spring-boot-starter](../overlay-spring-boot-starter/pom.xml) | Core, auto-configuration and Boot starter dependencies | Default engine dependencies change |
-| [overlay-spring-boot-starter-springdoc](../overlay-spring-boot-starter-springdoc/pom.xml) | Base starter and the Springdoc adapter | Springdoc integration dependencies change |
-| [overlay-spring-boot-starter-api-catalog](../overlay-spring-boot-starter-api-catalog/pom.xml) | Catalog, auto-configuration and Boot starter dependencies | Discovery dependencies change |
+| [overlay-spring-boot-starter](../overlay-spring-boot-starter/build.gradle.kts) | Core, auto-configuration and Boot starter dependencies | Default engine dependencies change |
+| [overlay-spring-boot-starter-springdoc](../overlay-spring-boot-starter-springdoc/build.gradle.kts) | Base starter and the Springdoc adapter | Springdoc integration dependencies change |
+| [overlay-spring-boot-starter-api-catalog](../overlay-spring-boot-starter-api-catalog/build.gradle.kts) | Catalog, auto-configuration and Boot starter dependencies | Discovery dependencies change |
 
 The three starter JARs contain no application code. The integration JARs register their auto-configurations in `AutoConfiguration.imports`. The build generates both Spring configuration metadata and auto-configuration metadata. Applications use the starters without adding component scans or enable annotations.
 
-Each auto-configuration uses optional dependencies for its target technology. The catalog can publish links without loading Springdoc or the Overlay engine. The base Overlay starter works without a web stack. The Springdoc starter leaves the choice of MVC, WebFlux and Swagger UI to the application.
+The auto-configuration modules use `compileOnly` for optional integrations. The catalog can publish links without loading Springdoc or the Overlay engine. The base Overlay starter works without a web stack. The Springdoc starter leaves the choice of MVC, WebFlux and Swagger UI to the application.
 
 ## Why one set of binaries works
 
 Separate artifacts for each Boot minor would still have to handle two mapper signatures within the 4.1 line. In [Springdoc 3.2.0](https://github.com/springdoc/springdoc-openapi/blob/v3.2.0/springdoc-openapi-starter-common/src/main/java/org/springdoc/core/providers/ObjectMapperProvider.java), `jsonMapper()` returns `com.fasterxml.jackson.databind.ObjectMapper`. In [3.2.1](https://github.com/springdoc/springdoc-openapi/blob/v3.2.1/springdoc-openapi-starter-common/src/main/java/org/springdoc/core/providers/ObjectMapperProvider.java), it returns `tools.jackson.databind.ObjectMapper`. The JVM includes the return type in the method descriptor. A direct call compiled for one signature can fail on the other with `NoSuchMethodError`.
 
-[SpringdocJson](../overlay-springdoc/src/main/java/io/overlay12/springdoc/SpringdocJson.java) looks up that single public method by name. It selects the conversion code using the actual mapper instance, preserving Springdoc's modules and mixins. The Jackson 2 branch lives in a separate nested class. The adapter declares Jackson 2 as optional and registers a reflection hint for the method. Native image builds have not been tested.
+[SpringdocJson](../overlay-springdoc/src/main/java/io/overlay12/springdoc/SpringdocJson.java) looks up that single public method by name. It selects the conversion code using the actual mapper instance, preserving Springdoc's modules and mixins. The Jackson 2 branch lives in a separate nested class. The adapter uses `compileOnly` for Jackson 2 and registers a reflection hint for the method. Native image builds have not been tested.
 
-The [sample POM](../samples/pom.xml) imports its own Boot BOM. Library publication uses [flattened POMs](https://www.mojohaus.org/flatten-maven-plugin/flatten-mojo.html) so a consumer can resolve a module without inheriting this build's parent. Tests compare the SHA-256 digest of every library JAR inside the repackaged PetClinic application to the corresponding built artifact.
+The [sample build convention](../buildSrc/src/main/kotlin/overlay.sample.gradle.kts) imports the application's Boot BOM as a Gradle `enforcedPlatform`. This keeps the sample on the selected patch even when a transitive dependency requests a newer version. The [library convention](../buildSrc/src/main/kotlin/overlay.library.gradle.kts) publishes each library with its own POM and Gradle Module Metadata. Only the seven libraries apply `maven-publish`.
+
+By default the samples depend on Gradle projects. For a compatibility run, `-PoverlaySource=local` or `-PoverlaySource=jitpack` selects external modules. The [repository filter](../settings.gradle.kts) restricts that group to the selected repository. [VerifyOverlayJars](../buildSrc/src/main/kotlin/VerifyOverlayJars.kt) checks all seven JARs inside the executable PetClinic archive against the resolved runtime files.
 
 ## When work happens
 

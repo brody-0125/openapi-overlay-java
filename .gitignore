@@ -1,9 +1,13 @@
+.gradle/
+.kotlin/
+build/
 target/
+.flattened-pom.xml
+out/
 .idea/
 *.iml
 .matrix-repository/
 .matrix-results/
-.flattened-pom.xml
 *.zip
 *.log
 /verification.csv

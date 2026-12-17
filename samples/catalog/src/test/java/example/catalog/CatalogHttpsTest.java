@@ -57,7 +57,7 @@ class CatalogHttpsTest {
 
     @DynamicPropertySource
     static void localCertificate(DynamicPropertyRegistry properties) throws Exception {
-        var folder = Files.createTempDirectory(Path.of("target"), "https-");
+        var folder = Files.createTempDirectory(Files.createDirectories(Path.of("build", "tmp")), "https-");
         var store = folder.resolve("server.p12").toAbsolutePath();
         folder.toFile().deleteOnExit();
         store.toFile().deleteOnExit();

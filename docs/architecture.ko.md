@@ -1,4 +1,4 @@
-# 설계 검토 · Overlay 0.2.0
+# 설계 검토 · Overlay 0.2.1
 
 ## 결정
 
@@ -37,10 +37,10 @@ flowchart TD
 | [overlay-core](../overlay-core) | 문서 파싱, URI, JSONPath, 재사용 액션과 변환 결과. Spring 의존성 없음 | Overlay 명세가 바뀌거나 엔진 동작을 고칠 때 |
 | [overlay-api-catalog](../overlay-api-catalog) | API 주소와 문서 링크를 RFC 9264 JSON Linkset으로 구성 | 카탈로그 데이터 형식이나 직렬화를 바꿀 때 |
 | [overlay-spring-boot](../overlay-spring-boot) | 리소스 로딩, 시작 시 컴파일, 엄격 모드, 카탈로그 HTTP 요청 처리 | Spring 설정, 리소스 로딩 및 게시 정책을 바꿀 때 |
-| [overlay-spring-boot-starter](../overlay-spring-boot-starter/pom.xml) | Boot 기본 스타터, 자동 설정과 코어를 조합 | 기본 의존성 구성을 바꿀 때 |
+| [overlay-spring-boot-starter](../overlay-spring-boot-starter/build.gradle.kts) | Boot 기본 스타터, 자동 설정과 코어를 조합 | 기본 의존성 구성을 바꿀 때 |
 | [overlay-springdoc](../overlay-springdoc) | Springdoc 모델 변환, 그룹 등록과 매퍼 호환성 | Springdoc 연동 API가 바뀔 때 |
-| [overlay-spring-boot-starter-springdoc](../overlay-spring-boot-starter-springdoc/pom.xml) | Boot용 스타터와 Springdoc 어댑터를 조합 | 통합 스타터의 의존성 구성을 바꿀 때 |
-| [overlay-spring-boot-starter-api-catalog](../overlay-spring-boot-starter-api-catalog/pom.xml) | Boot 기본 스타터, 자동 설정과 RFC 9727 모듈을 조합 | API 검색 기능에 필요한 의존성을 바꿀 때 |
+| [overlay-spring-boot-starter-springdoc](../overlay-spring-boot-starter-springdoc/build.gradle.kts) | Boot용 스타터와 Springdoc 어댑터를 조합 | 통합 스타터의 의존성 구성을 바꿀 때 |
+| [overlay-spring-boot-starter-api-catalog](../overlay-spring-boot-starter-api-catalog/build.gradle.kts) | Boot 기본 스타터, 자동 설정과 RFC 9727 모듈을 조합 | API 검색 기능에 필요한 의존성을 바꿀 때 |
 
 스타터 세 개는 실행 코드가 없는 의존성 JAR이다. 자동 설정 JAR에 `AutoConfiguration.imports`, `spring-autoconfigure-metadata.properties`, `spring-configuration-metadata.json`이 들어간다. 컴포넌트 스캔이나 별도 `@Enable...` 선언은 필요 없다. Boot의 설정 및 자동 설정 annotation processor를 모두 사용한다.
 
@@ -52,10 +52,12 @@ flowchart TD
 
 ### 의존성 소유권
 
-- Boot 애플리케이션은 통상 사용하는 Boot parent 또는 의존성 BOM을 유지한다. Springdoc 사용 시 기존의 MVC 또는 WebFlux용 API/UI 스타터 중 하나를 호환 버전으로 명시한다. Overlay 스타터가 웹 서버나 UI를 추가하지 않는다.
-- 두 자동 설정 모듈의 대상 기술 의존성은 optional로 선언한다. 엔진과 통합 코드를 직접 조합할 때만 자동 설정 모듈을 단독 참조한다.
+- 애플리케이션은 기존 Boot BOM을 유지한다. Springdoc 사용 시 기존의 MVC 또는 WebFlux용 API/UI 스타터 중 하나를 호환 버전으로 명시한다. Overlay 스타터가 웹 서버나 UI를 추가하지 않는다.
+- 두 자동 설정 모듈의 대상 기술 의존성은 `compileOnly`로 선언한다. 엔진과 통합 코드를 직접 조합할 때만 자동 설정 모듈을 단독 참조한다.
 - `overlay-core`의 JSON 및 YAML 처리는 Jackson 3을 사용한다. Springdoc의 Jackson 2 연동은 어댑터 내부에서만 필요하다. 이를 최신 Springdoc 앱으로 전이하지 않는다.
-- [소비자 POM](../samples/pom.xml)은 라이브러리 parent를 상속하지 않는다. 다른 Boot BOM에서 실제 배포된 형태의 JAR을 사용하는지 검증하기 위해 분리했다.
+- [샘플 공통 설정](../buildSrc/src/main/kotlin/overlay.sample.gradle.kts)에서 각 앱이 선택한 Spring Boot BOM을 `enforcedPlatform`으로 적용한다. 전이 의존성이 더 높은 버전을 요구해도 검증 대상 버전으로 실행한다.
+- [라이브러리 공통 설정](../buildSrc/src/main/kotlin/overlay.library.gradle.kts)에서 7개 모듈만 배포한다. 각 모듈에 독립적인 POM과 Gradle Module Metadata를 생성한다.
+- 기본 빌드는 프로젝트 의존성을 사용한다. `-PoverlaySource=local` 또는 `-PoverlaySource=jitpack`을 지정하면 [선택한 저장소](../settings.gradle.kts)의 라이브러리를 사용한다. [검증 작업](../buildSrc/src/main/kotlin/VerifyOverlayJars.kt)은 실제로 선택된 JAR 7개와 PetClinic 실행 파일에 포함된 JAR을 SHA-256으로 대조한다.
 
 ## 일어나는 순서와 실패 지점
 

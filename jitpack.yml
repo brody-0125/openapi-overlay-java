@@ -1,7 +1,4 @@
 jdk:
   - openjdk17
-before_install:
-  # The JitPack scanner reads parent coordinates from each consumer's pom.xml, even in inactive modules.
-  - mv samples "$(mktemp -d)/samples"
 install:
-  - sh ./mvnw -B -ntp clean install && sha256sum "$HOME"/.m2/repository/io/github/brody-0125/overlay-*/*/*.jar
+  - ./gradlew --no-daemon --max-workers=2 -PlibrariesOnly -PoverlayVersion="$VERSION" clean build publishToMavenLocal && sha256sum overlay-*/build/libs/*.jar

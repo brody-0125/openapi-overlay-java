@@ -101,8 +101,12 @@ For direct model access, `SpringdocOverlay.transform(input)` returns a new model
 
 See [customization tests](../overlay-spring-boot/src/test/java/io/overlay12/boot/CustomizationTest.java) and [Springdoc conditions](../overlay-springdoc/src/test/java/io/overlay12/springdoc/SpringdocConfigurationTest.java) for the bean replacement rules.
 
+## Upgrading from 0.2.0
+
+Change the dependency version to `0.2.1`. The published group, module names and Java API stay the same. If you build from source, use `./gradlew clean build` and look for JARs under each module's `build/libs` directory. See [verification](testing.md) for the sample and publication tasks.
+
 ## Upgrading from 0.1.0
 
-- The public Maven group is `com.github.brody-0125.openapi-overlay-java`. Java packages still begin with `io.overlay12`.
+- The published group is `com.github.brody-0125.openapi-overlay-java`. Java packages still begin with `io.overlay12`.
 - Applications that used `overlay-springdoc` as an entry point should now use `overlay-spring-boot-starter-springdoc` and keep their Springdoc web starter.
 - This release targets Boot 4 and Springdoc 3. Boot 3.5 and Springdoc 2 were used for the previous prototype and are outside this release's test matrix.

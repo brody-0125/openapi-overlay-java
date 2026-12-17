@@ -1,0 +1,12 @@
+[versions]
+jackson = "3.1.8"
+mapstruct = "1.6.3"
+
+[libraries]
+jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
+jackson-yaml = { module = "tools.jackson.dataformat:jackson-dataformat-yaml", version.ref = "jackson" }
+mapstruct-api = { module = "org.mapstruct:mapstruct", version.ref = "mapstruct" }
+mapstruct-processor = { module = "org.mapstruct:mapstruct-processor", version.ref = "mapstruct" }
+
+[plugins]
+openapi-generator = { id = "org.openapi.generator", version = "7.28.0" }
