@@ -1,0 +1,66 @@
+name: Gradle and Spring compatibility
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['**']
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Compatibility suite for each JDK
+        type: choice
+        options: [Latest, Boundaries, Patches, Full]
+        default: Latest
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref_type != 'tag' }}
+
+jobs:
+  test:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [17, 21, 25]
+    env:
+      SUITE: >-
+        ${{ inputs.suite ||
+            (github.event_name == 'pull_request' && 'Latest') ||
+            (github.ref_type == 'tag' && matrix.java == 17 && 'Full') ||
+            'Boundaries' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          validate-wrappers: true
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - name: Build libraries and samples, publish to the verification repository
+        run: ./gradlew --warning-mode=fail clean build publishAllPublicationsToVerificationRepository
+      - name: Test published modules (${{ env.SUITE }})
+        shell: pwsh
+        run: ./scripts/verify-matrix.ps1 -Suite $env:SUITE -UseExistingPublication -Report verification
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compatibility-jdk${{ matrix.java }}
+          retention-days: 14
+          path: |
+            verification/*.csv
+            verification/*.log
+            overlay-*/build/test-results/test/*.xml
+            samples/*/build/test-results/test/*.xml
+            samples/petclinic/build/reports/overlay.sha256

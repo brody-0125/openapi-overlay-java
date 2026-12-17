@@ -2,6 +2,27 @@
 
 Use JDK 17 or later. The Gradle Wrapper downloads Gradle 9.9.4 and checks the distribution against its SHA-256 digest. On Windows use `.\gradlew.bat` instead of `./gradlew`.
 
+## GitHub Actions
+
+[Gradle and Spring compatibility](../.github/workflows/ci.yml) runs a clean Gradle build on Temurin 17, 21 and 25. Each job publishes the seven libraries to its own verification repository. The samples then resolve those files as external dependencies. The version list lives in [verify-matrix.ps1](../scripts/verify-matrix.ps1).
+
+| Event | JDK 17 | JDK 21 and 25, each |
+| --- | --- | --- |
+| Pull request | Latest (3 pairs) | Latest (3 pairs) |
+| Push to `main` | Boundaries (12 pairs) | Boundaries (12 pairs) |
+| Tag push | Full (62 pairs) | Boundaries (12 pairs) |
+
+To run a different suite, open **Actions → Gradle and Spring compatibility → Run workflow**. The selected suite runs on all three JDKs. The job summary lists the runtime mapper, test count and verified archives for each pair. Download the CSV reports, Gradle logs and JUnit XML from the run's artifacts within 14 days.
+
+A tag push also starts [Verify JitPack release](../.github/workflows/jitpack.yml) independently of the local build. Use a tag such as `0.2.2` that matches the intended dependency version. The workflow requests the core POM to start the JitPack build and retries while the tag propagates. It checks the public tag's commit, seven module names, POM coordinates and the SHA-256 values for 14 JARs from the build log. It then runs the Latest suite on JDK 17 against JitPack with Gradle caching disabled for the workflow.
+
+To recheck a published tag, run **Verify JitPack release** from `main` and enter the tag. This uses the current verification scripts. For the same check locally, fetch the tag and run the following commands.
+
+```powershell
+git fetch origin tag 0.2.2
+./scripts/verify-release.ps1 -Tag 0.2.2
+```
+
 ## Build and test
 
 Run commands from the repository root.

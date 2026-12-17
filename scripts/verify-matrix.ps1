@@ -14,6 +14,8 @@ param(
     [string]$Repository = (Join-Path $PSScriptRoot '../.matrix-repository'),
     [string]$Report = (Join-Path $PSScriptRoot '../.matrix-results'),
     [string]$GradleUserHome,
+    [switch]$UseExistingPublication,
+    [hashtable]$BuildChecksums,
     [string]$Version
 )
 $ErrorActionPreference = 'Stop'
@@ -35,6 +37,8 @@ if ($GradleUserHome) {
 if ($Source -eq 'Local') {
     $repo = (New-Item -ItemType Directory -Path $Repository -Force).FullName
     $gradleArgs += "-PverificationRepo=$repo"
+} elseif ($UseExistingPublication) {
+    throw '-UseExistingPublication requires -Source Local'
 }
 $versions = [ordered]@{
     '4.0' = @{ Last = 10; Springdoc = '3.0.0','3.0.1','3.0.2','3.0.3' }
@@ -82,6 +86,9 @@ function Get-OverlayArtifacts {
                 $uri = $relative
             }
             $digest = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+            if ($BuildChecksums -and $suffix -like '*.jar' -and $BuildChecksums[$file] -ne $digest) {
+                throw "Build checksum mismatch for $file"
+            }
             if ($suffix -eq '.pom') {
                 $pom = ([xml](Get-Content $path -Raw)).project
                 if ($pom.groupId -ne $group -or $pom.artifactId -ne $id -or $pom.version -ne $Version) {
@@ -131,7 +138,7 @@ function Get-OverlayPairs {
 Push-Location $root
 try {
     $pairs = @(Get-OverlayPairs)
-    if ($Source -eq 'Local') {
+    if ($Source -eq 'Local' -and !$UseExistingPublication) {
         Invoke-OverlayGradle 'library' @('-PlibrariesOnly','clean','build','publishAllPublicationsToVerificationRepository')
         $libraryTests = 0
         foreach ($id in $modules) {
@@ -178,6 +185,19 @@ try {
             Source = "$Source $Version"; Status = 'PASS'
         }
         $rows | Export-Csv (Join-Path $results 'compatibility.csv') -Encoding utf8
+        if ($env:GITHUB_STEP_SUMMARY) {
+            if ($rows.Count -eq 1) {
+                @(
+                    "### $Source $Version on Java $java"
+                    '| Boot | Springdoc | Runtime mapper | Tests | Binary JARs | Source JARs |'
+                    '| --- | --- | --- | ---: | ---: | ---: |'
+                ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            }
+            $row = $rows[-1]
+            $total = $row.PetClinic + $row.WebFlux + $row.Standalone + $row.CatalogHttps
+            "| $bootVersion | $docVersion | $mapper | $total | $($row.IdenticalJars) | $($row.IdenticalSources) |" |
+                Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+        }
     }
     Write-Host "Verified $($rows.Count) combinations. Results in $results"
 } finally {
