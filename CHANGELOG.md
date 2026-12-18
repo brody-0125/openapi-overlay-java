@@ -10,6 +10,10 @@ This changelog follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 - Automated Gradle and Spring compatibility checks for pull requests, plus JitPack artifact verification for release tags.
 
+### Fixed
+
+- Accept reusable action references with relative paths that resolve to the same overlay document.
+
 ## [0.2.2] - 2026-12-17
 
 ### Fixed

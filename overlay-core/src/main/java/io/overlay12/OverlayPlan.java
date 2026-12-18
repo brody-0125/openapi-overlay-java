@@ -50,8 +50,10 @@ record OverlayPlan(URI base, URI target, List<Action> actions) {
                     fields(entry, "target $ref description");
                     String ref = string(entry,"$ref");
                     String prefix = "/components/actions/";
-                    String fragment = URI.create(ref).getFragment();
-                    if (!ref.startsWith("#") || fragment == null || !fragment.startsWith(prefix))
+                    URI reference = URI.create(ref);
+                    String fragment = reference.getFragment();
+                    if (reference.isAbsolute() || fragment == null || !fragment.startsWith(prefix)
+                            || !base.equals(DocumentUris.resolve(base, ref.substring(0, ref.indexOf('#')))))
                         throw new IllegalArgumentException("Expected local action reference: " + ref);
                     String token = fragment.substring(prefix.length());
                     if (!token.matches("(?s)(?:[^~/]|~[01])*"))
