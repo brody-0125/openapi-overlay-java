@@ -259,7 +259,10 @@ final class Parser {
         int v = 0;
         for (int i = 0; i < 4; i++) {
             char c = src.charAt(pos++);
-            int d = Character.digit(c, 16);
+            int d = c >= '0' && c <= '9' ? c - '0'
+                  : c >= 'A' && c <= 'F' ? c - 'A' + 10
+                  : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                  : -1;
             if (d < 0) throw err("bad \\u escape");
             v = (v << 4) | d;
         }
