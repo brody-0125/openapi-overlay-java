@@ -315,7 +315,7 @@ final class Functions {
                     default: emitClassLiteral(e); return e;
                 }
             }
-            if (c == '-' || c == ']') throw new Invalid();
+            if (c == '-' || c == '[' || c == ']') throw new Invalid();
             int cp = src.codePointAt(pos);
             pos += Character.charCount(cp);
             emitClassLiteralCp(cp);

@@ -13,6 +13,7 @@ This changelog follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 ### Fixed
 
 - Accept reusable action references with relative paths that resolve to the same overlay document.
+- Treat unescaped opening brackets inside I-Regexp character classes as non-matching JSONPath patterns.
 
 ## [0.2.2] - 2026-12-17
 
