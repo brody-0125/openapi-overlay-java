@@ -1,6 +1,8 @@
 package io.overlay12;
 
 import io.overlay12.internal.jsonpath.JsonPath;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.net.URI;
 import java.util.*;
 import static io.overlay12.Documents.object;
@@ -42,7 +44,7 @@ record OverlayPlan(URI base, URI target, List<Action> actions) {
         var seen = new HashSet<>();
         for (Object item : list) {
             try {
-                if (!seen.add(item)) throw new IllegalArgumentException("Duplicate action");
+                if (!seen.add(equalityKey(item))) throw new IllegalArgumentException("Duplicate action");
                 var entry = object(item,"action");
                 JsonPath path = JsonPath.parse(string(entry,"target"));
                 var body = entry;
@@ -69,6 +71,31 @@ record OverlayPlan(URI base, URI target, List<Action> actions) {
             }
         }
         return new OverlayPlan(base,target,List.copyOf(actions));
+    }
+
+    private static Object equalityKey(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            var fields = new HashMap<>();
+            map.forEach((key, item) -> fields.put(key, equalityKey(item)));
+            return fields;
+        }
+        if (value instanceof List<?> list) return list.stream().map(OverlayPlan::equalityKey).toList();
+        // Only normalize the comparison key. The original value still drives the update.
+        if (value instanceof BigDecimal decimal) return DecimalKey.of(decimal);
+        if (value instanceof BigInteger integer) return DecimalKey.of(new BigDecimal(integer));
+        if (value instanceof Integer || value instanceof Long)
+            return DecimalKey.of(BigDecimal.valueOf(((Number) value).longValue()));
+        return value;
+    }
+
+    private record DecimalKey(String coefficient, long scale) {
+        static DecimalKey of(BigDecimal decimal) {
+            if (decimal.signum() == 0) return new DecimalKey("0", 0);
+            String digits = decimal.unscaledValue().toString();
+            int end = digits.length();
+            while (digits.charAt(end - 1) == '0') end--;
+            return new DecimalKey(digits.substring(0, end), (long) decimal.scale() - (digits.length() - end));
+        }
     }
 
     private static JsonPath check(Map<String,Object> m) {
