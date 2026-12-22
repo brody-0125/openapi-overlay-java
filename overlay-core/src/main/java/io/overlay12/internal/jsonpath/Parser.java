@@ -229,6 +229,15 @@ final class Parser {
                 continue;
             }
             if (c <= 0x1F) throw err("unescaped control character in string literal");
+            if (Character.isHighSurrogate(c)) {
+                if (pos + 1 >= src.length() || !Character.isLowSurrogate(src.charAt(pos + 1))) {
+                    throw err("unpaired high surrogate in string literal");
+                }
+                sb.append(c);
+                c = src.charAt(++pos);
+            } else if (Character.isLowSurrogate(c)) {
+                throw err("unpaired low surrogate in string literal");
+            }
             sb.append(c);
             pos++;
         }
