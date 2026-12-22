@@ -43,6 +43,20 @@ class ApiCatalogAutoConfigurationTest {
     }
 
     @Test
+    void publishesAnIndexWithOnlyConfiguredChildCatalogs() {
+        runner.withPropertyValues("openapi.catalog.enabled=true", "openapi.catalog.origin=https://api.example.org",
+                        "openapi.catalog.catalogs[0]=/business/.well-known/api-catalog",
+                        "openapi.catalog.catalogs[1]=https://partners.example.org/.well-known/api-catalog")
+                .run(ctx -> {
+                    assertThat(ctx).hasNotFailed().hasSingleBean(ApiCatalog.class);
+                    assertThat(ctx.getBean(ApiCatalog.class).json())
+                            .contains("\"api-catalog\"", "https://api.example.org/business/.well-known/api-catalog",
+                                    "https://partners.example.org/.well-known/api-catalog")
+                            .doesNotContain("\"item\"");
+                });
+    }
+
+    @Test
     void publisherCanSupplyItsOwnCatalogWithoutSettingProperties() {
         var catalog = ApiCatalog.builder(URI.create("https://api.example.org")).item("/users", "Users").build();
         runner.withPropertyValues("openapi.catalog.enabled=true").withBean(ApiCatalog.class, () -> catalog)

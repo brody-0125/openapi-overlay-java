@@ -8,6 +8,7 @@ This changelog follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### Added
 
+- Support API catalog indexes that contain only links to child catalogs, in Java and Spring Boot.
 - Automated Gradle and Spring compatibility checks for pull requests, plus JitPack artifact verification for release tags.
 
 ### Fixed
