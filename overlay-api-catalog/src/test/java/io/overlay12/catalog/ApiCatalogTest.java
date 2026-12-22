@@ -51,6 +51,22 @@ class ApiCatalogTest {
     }
 
     @Test
+    void publishesAnIndexWithOnlyChildCatalogs() {
+        var catalog = ApiCatalog.builder(ORIGIN)
+                .catalog(URI.create("/business/.well-known/api-catalog"))
+                .catalog(URI.create("https://partners.example.org/.well-known/api-catalog")).build();
+        assertEquals(JSON.readTree("""
+                {"linkset":[{
+                  "anchor":"https://clinic.example.org/.well-known/api-catalog",
+                  "api-catalog":[
+                    {"href":"https://clinic.example.org/business/.well-known/api-catalog","type":"application/linkset+json"},
+                    {"href":"https://partners.example.org/.well-known/api-catalog","type":"application/linkset+json"}
+                  ]
+                }]}
+                """), JSON.readTree(catalog.json()));
+    }
+
+    @Test
     void keepsPreviouslyBuiltDocumentsUnchanged() {
         var builder = ApiCatalog.builder(ORIGIN).item("/v1", "One");
         var first = builder.build();
@@ -66,6 +82,8 @@ class ApiCatalogTest {
         assertThrows(IllegalArgumentException.class, () -> builder.item("https://clinic.example.org/api", null));
         assertThrows(IllegalArgumentException.class, () -> builder.item(ApiCatalog.PATH, null));
         assertThrows(IllegalArgumentException.class, () -> builder.catalog(URI.create(ApiCatalog.PATH)));
+        builder.catalog(URI.create("/partners"));
+        assertThrows(IllegalArgumentException.class, () -> builder.catalog(ORIGIN.resolve("/partners")));
         assertThrows(IllegalArgumentException.class, () -> builder.item("api", null));
         assertThrows(IllegalArgumentException.class, () -> builder.item("//other.example.org", null));
     }

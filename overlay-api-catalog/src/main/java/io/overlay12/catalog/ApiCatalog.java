@@ -110,8 +110,8 @@ public final class ApiCatalog {
         }
 
         public ApiCatalog build() {
-            if (items.isEmpty()) {
-                throw new IllegalArgumentException("The catalog must link to at least one API endpoint");
+            if (items.isEmpty() && catalogs.isEmpty()) {
+                throw new IllegalArgumentException("The catalog must link to at least one API endpoint or child catalog");
             }
             var root = JSON.createObjectNode();
             var contexts = root.putArray("linkset");

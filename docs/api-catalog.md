@@ -76,13 +76,28 @@ openapi:
 | --- | --- |
 | `enabled` | Defaults to `false`. Enables the catalog bean and, in a web application, the HTTP handler. |
 | `origin` | Public scheme, host and optional port. The default publisher requires this value. |
-| `items` | At least one distinct API endpoint. Each item requires `href`. A title and links are optional. |
+| `items` | Direct API endpoints. Each item requires `href`. A title and links are optional. May be omitted when `catalogs` is configured. |
 | `items[].links` | Each link has a `rel` and `href`. Use `type` for the target media type and `title` for a display label. Multiple links can share a relation. |
 | `catalogs` | Other catalogs to include in the `api-catalog` relation array. |
 
 Use a root-relative path or a full HTTP(S) URI for each link. A root-relative path resolves against `origin`. The library never copies the incoming Host header into the document. It groups links by anchor and emits an array for every relation, even when there is only one target. Use a registered relation name such as `service-meta` or an absolute URI for a custom relation. See [RFC 8631](https://www.rfc-editor.org/rfc/rfc8631.html) for service links.
 
-The default builder rejects an empty index, duplicate endpoint addresses and direct links back to the catalog itself. It does not fetch or validate the existence of a target. Test the published links when you deploy the application.
+The default builder requires at least one direct API endpoint or child catalog. It rejects duplicate endpoints, duplicate child catalogs and direct links back to the catalog itself. It does not fetch or validate the existence of a target. Test the published links when you deploy the application.
+
+To publish an index containing only subordinate catalogs, omit `items`:
+
+```yaml
+openapi:
+  catalog:
+    enabled: true
+    origin: https://api.example.org
+    catalogs:
+      - /accounts/.well-known/api-catalog
+      - https://partners.example.org/.well-known/api-catalog
+```
+
+The root Linkset has its own anchor and an `api-catalog` relation array, with
+no `item` relation. See [RFC 9727 Appendix A.4](https://www.rfc-editor.org/rfc/rfc9727.html#appendix-A.4).
 
 ## Generate a catalog in Java
 

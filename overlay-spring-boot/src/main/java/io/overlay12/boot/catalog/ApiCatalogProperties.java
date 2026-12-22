@@ -11,7 +11,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /**
  * @param enabled Whether to publish an RFC 9727 catalog.
  * @param origin Public HTTP(S) origin of the publisher, for example https://api.example.org.
- * @param items Explicit list of API endpoints to advertise.
+ * @param items Direct API endpoints to advertise; may be empty when catalogs are configured.
  * @param catalogs Optional list of other API catalogs to link to.
  */
 @ConfigurationProperties("openapi.catalog")
@@ -34,8 +34,8 @@ public record ApiCatalogProperties(
         if (origin == null) {
             throw new IllegalArgumentException("Set openapi.catalog.origin to the public HTTP(S) origin");
         }
-        if (items.isEmpty()) {
-            throw new IllegalArgumentException("Configure at least one openapi.catalog.items entry");
+        if (items.isEmpty() && catalogs.isEmpty()) {
+            throw new IllegalArgumentException("Configure at least one openapi.catalog.items or openapi.catalog.catalogs entry");
         }
         var builder = ApiCatalog.builder(origin);
         for (int i = 0; i < items.size(); i++) {
