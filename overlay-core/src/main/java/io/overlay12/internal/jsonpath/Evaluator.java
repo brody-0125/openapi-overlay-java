@@ -10,9 +10,15 @@ import java.util.Map;
  */
 final class Evaluator {
     private final Object root;
+    private final Object absoluteRoot;
 
     Evaluator(Object root) {
+        this(root, root);
+    }
+
+    private Evaluator(Object root, Object absoluteRoot) {
         this.root = root;
+        this.absoluteRoot = absoluteRoot;
     }
 
     /** A node: value + normalized path. */
@@ -227,14 +233,8 @@ final class Evaluator {
     }
 
     private List<Node> queryNodes(Ast.QueryExpr q, Object current) {
-        Evaluator sub = q.relative ? new Evaluator(current) : new Evaluator(root);
-        // relative queries keep the true root for any nested absolute queries
-        if (q.relative) sub.absoluteRoot = this.absoluteRoot != null ? this.absoluteRoot : this.root;
-        else sub.absoluteRoot = this.absoluteRoot;
-        return sub.evaluate(q.segments);
+        return new Evaluator(q.relative ? current : absoluteRoot, absoluteRoot).evaluate(q.segments);
     }
-
-    private Object absoluteRoot; // root document when evaluating a detached relative query
 
     private Object evalFunction(Ast.FunctionExpr f, Object current) {
         switch (f.name) {
