@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -52,13 +53,23 @@ public final class ApiCatalog {
 
     /** A link from an API endpoint, such as service-desc, service-doc, status or a URI relation. */
     public record Link(String rel, URI href, String type, String title) {
+        // RFC 8288 §3.4.1 uses RFC 6838 restricted names on both sides of the slash.
+        private static final String NAME = "[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}";
+        // Keep existing HTTP-style parameterized hints without splitting quoted values.
+        private static final String TOKEN = "[A-Za-z0-9!#$%&'*+.^_`|~-]++";
+        // RFC 9110 §5.6.4: qdtext or a backslash followed by a quoted-pair character.
+        private static final String QUOTED =
+                "\"(?:[\\t\\x20-\\x21\\x23-\\x5b\\x5d-\\x7e\\x80-\\xff]|\\\\[\\t -~\\x80-\\xff])*+\"";
+        private static final Pattern MEDIA_TYPE_HINT = Pattern.compile(NAME + "/" + NAME
+                + "(?:[ \\t]*+;[ \\t]*+" + TOKEN + "=(?:" + TOKEN + "|" + QUOTED + "))*+");
+
         public Link {
             if (rel == null || rel.equals("anchor")
                     || !(rel.matches("[a-z][a-z0-9.-]*") || URI.create(rel).isAbsolute())) {
                 throw new IllegalArgumentException("Expected a registered relation name or an absolute relation URI");
             }
             requireAddress(href);
-            if (type != null && (type.isBlank() || !type.contains("/"))) {
+            if (type != null && !MEDIA_TYPE_HINT.matcher(type).matches()) {
                 throw new IllegalArgumentException("Invalid link media type: " + type);
             }
         }

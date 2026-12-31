@@ -57,6 +57,21 @@ class ApiCatalogAutoConfigurationTest {
     }
 
     @Test
+    void validatesLinkMediaTypesWhenBindingCatalogProperties() {
+        var publisher = runner.withPropertyValues("openapi.catalog.enabled=true",
+                "openapi.catalog.origin=https://api.example.org", "openapi.catalog.items[0].href=/orders",
+                "openapi.catalog.items[0].links[0].rel=service-desc",
+                "openapi.catalog.items[0].links[0].href=/spec");
+        String type = "openapi.catalog.items[0].links[0].type=";
+        publisher.withPropertyValues(type + "application/").run(ctx ->
+                assertThat(ctx.getStartupFailure()).hasStackTraceContaining("Invalid link media type"));
+        publisher.withPropertyValues(type + "Application/Vnd.Example+Json").run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            assertThat(ctx.getBean(ApiCatalog.class).json()).contains("Application/Vnd.Example+Json");
+        });
+    }
+
+    @Test
     void rejectsDuplicatePublishedAddressesAtStartup() {
         var enabled = runner.withPropertyValues("openapi.catalog.enabled=true",
                 "openapi.catalog.origin=https://api.example.org");

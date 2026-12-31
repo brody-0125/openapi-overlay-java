@@ -80,6 +80,10 @@ openapi:
 | `items[].links` | Each link has a `rel` and `href`. Use `type` for the target media type and `title` for a display label. Multiple links can share a relation. |
 | `catalogs` | Other catalogs to include in the `api-catalog` relation array. |
 
+For a link's `type` hint, use `type/subtype` (for example, `application/vnd.example+json`) or omit the hint. Each name must start with an ASCII letter or digit and contain at most 127 characters. See [RFC 6838 §4.2](https://www.rfc-editor.org/rfc/rfc6838.html#section-4.2) for the allowed punctuation. The Java builder and Spring Boot configuration reject malformed hints before publishing the catalog.
+
+[Link hints](https://www.rfc-editor.org/rfc/rfc8288.html#section-3.4.1) differ from HTTP `Content-Type` headers. For compatibility, the publisher preserves existing hints with `; name=value` parameters, including quoted values. Use a bare media type for new hints. The catalog response still includes its own `profile` parameter.
+
 Use a root-relative path or a full HTTP(S) URI for each link. A root-relative path resolves against `origin`. The library never copies the incoming Host header into the document. It groups links by anchor and emits an array for every relation, even when there is only one target. Use a registered relation name such as `service-meta` or an absolute URI for a custom relation. See [RFC 8631](https://www.rfc-editor.org/rfc/rfc8631.html) for service links.
 
 The default builder requires at least one direct API endpoint or child catalog. It rejects duplicate endpoints, duplicate child catalogs and direct links back to the catalog itself. It does not fetch or validate the existence of a target. Test the published links when you deploy the application.
