@@ -131,7 +131,8 @@ public final class ApiCatalog {
 
         private URI resolve(URI href) {
             requireAddress(href);
-            return uri.resolve(href);
+            // Compare the addresses we publish, retaining URI equality for escape and host case.
+            return URI.create(uri.resolve(href).toASCIIString());
         }
 
         private static void target(ObjectNode context, String relation, URI href, String type, String title) {
