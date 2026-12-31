@@ -14,6 +14,34 @@ class ApiCatalogTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Test
+    void rejectsMalformedLinkMediaTypes() {
+        var tooLong = "a".repeat(128);
+        for (String type : List.of("", "plain", "/", "/json", "application/", "application/json/xml",
+                "application/js on", "application/ json", "application/+json", "*/*", "app/téxt",
+                "text/a@b", "text/plain; charset", "text/html; charset=", "text/plain; x=\"open",
+                "text/plain; x=y\n", tooLong + "/json", "text/" + tooLong)) {
+            var failure = assertThrows(IllegalArgumentException.class,
+                    () -> new Link("service-desc", URI.create("/spec"), type, null), type);
+            assertTrue(failure.getMessage().contains("Invalid link media type"));
+        }
+    }
+
+    @Test
+    void preservesMediaTypeSpellingAndExistingParameterizedHints() {
+        var longest = "a".repeat(127);
+        for (String type : List.of("Application/Vnd.Example+Json", "a/1!#$&^_.+-", longest + "/" + longest,
+                "text/plain; charset=utf-8", ApiCatalog.CONTENT_TYPE,
+                "text/plain; x=\"a;b\"; y=z", "text/plain; x=\"quoted \\\"word\\\"\"")) {
+            var link = new Link("service-desc", URI.create("/spec"), type, null);
+            var catalog = ApiCatalog.builder(ORIGIN).item("/orders", null, link).build();
+            assertEquals(type, JSON.readTree(catalog.json()).at("/linkset/1/service-desc/0/type").asString());
+        }
+        var untyped = new Link("status", URI.create("/health"), null, null);
+        var catalog = ApiCatalog.builder(ORIGIN).item("/orders", null, untyped).build();
+        assertFalse(JSON.readTree(catalog.json()).at("/linkset/1/status/0").has("type"));
+    }
+
+    @Test
     void publishesAnItemEvenWithoutAuxiliaryLinks() {
         var catalog = ApiCatalog.builder(ORIGIN).item("/api/owners", "보호자 조회").build();
         assertEquals(URI.create("https://clinic.example.org/.well-known/api-catalog"), catalog.uri());

@@ -13,6 +13,8 @@ This changelog follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- Reject malformed API catalog link media types in Java and Spring Boot while preserving valid names and existing parameterized hints.
+
 - Report the missing JSONPath function argument and its position instead of a Java index error when a selector ends after an opening parenthesis or comma.
 
 - Reject duplicate API endpoints and child catalogs when Unicode and percent-encoded paths produce the same published address.
