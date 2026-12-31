@@ -13,6 +13,7 @@ This changelog follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- Reject duplicate API endpoints and child catalogs when Unicode and percent-encoded paths produce the same published address.
 - Resolve absolute JSONPath queries in nested filters from the original document root.
 - Reject duplicate overlay actions whose numbers differ only in representation, without changing the applied values.
 - Accept reusable action references with relative paths that resolve to the same overlay document.

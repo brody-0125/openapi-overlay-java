@@ -57,6 +57,20 @@ class ApiCatalogAutoConfigurationTest {
     }
 
     @Test
+    void rejectsDuplicatePublishedAddressesAtStartup() {
+        var enabled = runner.withPropertyValues("openapi.catalog.enabled=true",
+                "openapi.catalog.origin=https://api.example.org");
+        enabled.withPropertyValues("openapi.catalog.items[0].href=/café",
+                        "openapi.catalog.items[1].href=/caf%C3%A9")
+                .run(ctx -> assertThat(ctx.getStartupFailure())
+                        .hasStackTraceContaining("Duplicate or self-referencing API endpoint"));
+        enabled.withPropertyValues("openapi.catalog.catalogs[0]=/caf%C3%A9",
+                        "openapi.catalog.catalogs[1]=/café")
+                .run(ctx -> assertThat(ctx.getStartupFailure())
+                        .hasStackTraceContaining("Duplicate or self-referencing catalog"));
+    }
+
+    @Test
     void publisherCanSupplyItsOwnCatalogWithoutSettingProperties() {
         var catalog = ApiCatalog.builder(URI.create("https://api.example.org")).item("/users", "Users").build();
         runner.withPropertyValues("openapi.catalog.enabled=true").withBean(ApiCatalog.class, () -> catalog)

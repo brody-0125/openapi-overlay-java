@@ -89,6 +89,34 @@ class ApiCatalogTest {
     }
 
     @Test
+    void rejectsDuplicatePublishedAddressesInEitherOrder() {
+        var unicode = URI.create("/café");
+        var encoded = ORIGIN.resolve("/caf%C3%A9");
+        for (var first : List.of(unicode, encoded)) {
+            var other = first.equals(unicode) ? encoded : unicode;
+            var items = ApiCatalog.builder(ORIGIN).item(first, "First", List.of(Link.description("/a")));
+            var catalogs = ApiCatalog.builder(ORIGIN).catalog(first);
+            assertThrows(IllegalArgumentException.class,
+                    () -> items.item(other, "Other", List.of(Link.description("/b"))));
+            assertThrows(IllegalArgumentException.class, () -> catalogs.catalog(other));
+        }
+        var builder = ApiCatalog.builder(ORIGIN).item("/café", null);
+        assertThrows(IllegalArgumentException.class, () -> builder.item("/caf%c3%a9", null));
+    }
+
+    @Test
+    void publishesMatchingAsciiAnchorsWithoutDecodingReservedSeparators() {
+        var catalog = ApiCatalog.builder(ORIGIN).item("/café", null, Link.description("/a"))
+                .item("/x%2Fy", null).item("/x/y", null).build();
+        var contexts = JSON.readTree(catalog.json()).get("linkset");
+        var items = contexts.at("/0/item");
+        assertEquals("https://clinic.example.org/caf%C3%A9", items.at("/0/href").asString());
+        assertEquals(items.at("/0/href"), contexts.at("/1/anchor"));
+        assertEquals("https://clinic.example.org/x%2Fy", items.at("/1/href").asString());
+        assertEquals("https://clinic.example.org/x/y", items.at("/2/href").asString());
+    }
+
+    @Test
     void requiresExplicitPublicOriginsAndValidRelations() {
         for (String invalid : List.of("https://user@example.org", "https://example.org/path",
                 "/local", "https://example.org?query", "https://example.org#fragment", "file:/tmp")) {
