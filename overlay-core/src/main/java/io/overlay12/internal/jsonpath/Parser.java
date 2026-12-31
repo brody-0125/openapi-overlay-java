@@ -442,6 +442,7 @@ final class Parser {
 
     /** function-argument = literal / filter-query / logical-expr / function-expr */
     private Ast.Expr parseFunctionArgument() {
+        if (pos >= src.length()) throw err("expected function argument");
         // A logical-expr argument can begin with '!' or '(' or be a composition;
         // parse the widest form and classify afterwards.
         int save = pos;
