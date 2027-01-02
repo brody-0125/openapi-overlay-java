@@ -2,8 +2,10 @@ name: Gradle and Spring compatibility
 
 on:
   pull_request:
+    paths-ignore: ['README.md', 'CHANGELOG.md', 'docs/**/*.md']
   push:
     branches: [main]
+    paths-ignore: ['README.md', 'CHANGELOG.md', 'docs/**/*.md']
     tags: ['**']
   workflow_dispatch:
     inputs:
@@ -57,7 +59,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: compatibility-jdk${{ matrix.java }}
-          retention-days: 14
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 14 }}
           path: |
             verification/*.csv
             verification/*.log
