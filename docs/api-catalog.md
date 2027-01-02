@@ -86,6 +86,8 @@ For a link's `type` hint, use `type/subtype` (for example, `application/vnd.exam
 
 Use a root-relative path or a full HTTP(S) URI for each link. A root-relative path resolves against `origin`. The library never copies the incoming Host header into the document. It groups links by anchor and emits an array for every relation, even when there is only one target. Use a registered relation name such as `service-meta` or an absolute URI for a custom relation. See [RFC 8631](https://www.rfc-editor.org/rfc/rfc8631.html) for service links.
 
+Within each anchor, the publisher compares [custom relation URIs](https://www.rfc-editor.org/rfc/rfc8288.html#section-2.1.2) without regard to case. For example, if you supply `urn:example:Info` and then `urn:example:info`, look up both targets in the `urn:example:Info` array. The key uses the first URI's ASCII spelling, so `café` in a relation becomes `caf%C3%A9`. Target paths such as `/A` and `/a` keep their case and appear in the order you supplied them.
+
 The default builder requires at least one direct API endpoint or child catalog. It rejects duplicate endpoints, duplicate child catalogs and direct links back to the catalog itself. It does not fetch or validate the existence of a target. Test the published links when you deploy the application.
 
 To publish an index containing only subordinate catalogs, omit `items`:

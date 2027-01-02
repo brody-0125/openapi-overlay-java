@@ -13,6 +13,8 @@ This changelog follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### Fixed
 
+- Group equivalent custom relation URIs in one array per API catalog anchor. Readers that previously looked up separate keys should use the first relation's ASCII spelling.
+
 - Reject malformed API catalog link media types in Java and Spring Boot while preserving valid names and existing parameterized hints.
 
 - Report the missing JSONPath function argument and its position instead of a Java index error when a selector ends after an opening parenthesis or comma.
