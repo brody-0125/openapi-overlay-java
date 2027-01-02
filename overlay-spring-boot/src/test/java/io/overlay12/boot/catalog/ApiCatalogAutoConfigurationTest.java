@@ -57,6 +57,21 @@ class ApiCatalogAutoConfigurationTest {
     }
 
     @Test
+    void groupsConfiguredExtensionRelationsByUriIgnoringCase() {
+        runner.withPropertyValues("openapi.catalog.enabled=true", "openapi.catalog.origin=https://api.example.org",
+                "openapi.catalog.items[0].href=/orders",
+                "openapi.catalog.items[0].links[0].rel=urn:example:Info",
+                "openapi.catalog.items[0].links[0].href=/A",
+                "openapi.catalog.items[0].links[1].rel=urn:example:info",
+                "openapi.catalog.items[0].links[1].href=/a").run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            assertThat(ctx.getBean(ApiCatalog.class).json())
+                    .containsSubsequence("urn:example:Info", "https://api.example.org/A", "https://api.example.org/a")
+                    .doesNotContain("urn:example:info");
+        });
+    }
+
+    @Test
     void validatesLinkMediaTypesWhenBindingCatalogProperties() {
         var publisher = runner.withPropertyValues("openapi.catalog.enabled=true",
                 "openapi.catalog.origin=https://api.example.org", "openapi.catalog.items[0].href=/orders",

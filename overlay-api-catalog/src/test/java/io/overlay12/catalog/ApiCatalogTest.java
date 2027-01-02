@@ -79,6 +79,36 @@ class ApiCatalogTest {
     }
 
     @Test
+    void groupsExtensionRelationsPerAnchorWithoutFoldingTargets() {
+        var relation = "https://example.org/Info/café";
+        var alias = "HTTPS://example.org/info/caf%c3%a9";
+        var first = new Link(relation, URI.create("/A"), null, "First");
+        var second = new Link(alias, URI.create("/a"), null, "Second");
+        var set = JSON.readTree(ApiCatalog.builder(ORIGIN)
+                .item("/one", null, first, second)
+                .item("/two", null, second, first).build().json()).get("linkset");
+        assertEquals(2, set.get(1).size());
+        var targets = set.get(1).get("https://example.org/Info/caf%C3%A9");
+        assertEquals(2, targets.size());
+        assertEquals("https://clinic.example.org/A", targets.at("/0/href").asString());
+        assertEquals("https://clinic.example.org/a", targets.at("/1/href").asString());
+        assertEquals(2, set.get(2).size());
+        assertEquals("Second", set.get(2).get(alias).at("/0/title").asString());
+        assertEquals("First", set.get(2).get(alias).at("/1/title").asString());
+        assertEquals(relation, first.rel());
+    }
+
+    @Test
+    void distinguishesEscapedSeparatorsInExtensionRelations() {
+        var catalog = ApiCatalog.builder(ORIGIN).item("/api", null,
+                new Link("urn:example:a%2Fb", URI.create("/one"), null, null),
+                new Link("urn:example:a/b", URI.create("/two"), null, null)).build();
+        var context = JSON.readTree(catalog.json()).at("/linkset/1");
+        assertTrue(context.has("urn:example:a%2Fb"));
+        assertTrue(context.has("urn:example:a/b"));
+    }
+
+    @Test
     void publishesAnIndexWithOnlyChildCatalogs() {
         var catalog = ApiCatalog.builder(ORIGIN)
                 .catalog(URI.create("/business/.well-known/api-catalog"))

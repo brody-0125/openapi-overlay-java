@@ -1,9 +1,11 @@
 package io.overlay12.catalog;
 
 import java.net.URI;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -131,8 +133,15 @@ public final class ApiCatalog {
                 target(index, "item", endpoint, null, item.title());
                 if (!item.links().isEmpty()) {
                     var context = contexts.addObject().put("anchor", endpoint.toASCIIString());
+                    var relations = new HashMap<String, String>();
                     for (Link link : item.links()) {
-                        target(context, link.rel(), resolve(link.href()), link.type(), link.title());
+                        String relation = link.rel();
+                        if (relation.indexOf(':') >= 0) {
+                            // RFC 8288 §2.1.2: compare extension URIs without case, but publish the first spelling.
+                            String ascii = URI.create(relation).toASCIIString();
+                            relation = relations.computeIfAbsent(ascii.toLowerCase(Locale.ROOT), key -> ascii);
+                        }
+                        target(context, relation, resolve(link.href()), link.type(), link.title());
                     }
                 }
             });
